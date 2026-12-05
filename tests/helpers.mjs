@@ -18,6 +18,8 @@ export function loadCore(storage = null) {
   const html = fs.readFileSync(INDEX, 'utf8');
   const match = html.match(/<script id="core-logic">([\s\S]*?)<\/script>/);
   if (!match) throw new Error('Falta el bloque <script id="core-logic"> en index.html');
+  const engine = html.match(/<script id="pptx-engine">([\s\S]*?)<\/script>/);
+  const code = match[1] + '\n' + (engine ? engine[1] : '');
   const ctx = {
     console,
     localStorage: storage || storageStub(new Map()),
@@ -29,10 +31,27 @@ export function loadCore(storage = null) {
     String,
     Array,
     Object,
+    TextEncoder,
+    TextDecoder,
+    atob,
+    Uint8Array,
   };
   vm.createContext(ctx);
-  vm.runInContext(match[1], ctx, { filename: 'core-logic' });
+  vm.runInContext(code, ctx, { filename: 'core+pptx' });
   return ctx;
+}
+
+export const DATA_URI_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+export function zipEntryNames(bytes) {
+  const out = [];
+  for (let i = 0; i + 30 <= bytes.length; i++) {
+    if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x03 && bytes[i + 3] === 0x04) {
+      const len = bytes[i + 26] | (bytes[i + 27] << 8);
+      out.push(new TextDecoder().decode(bytes.slice(i + 30, i + 30 + len)));
+    }
+  }
+  return out;
 }
 
 export { INDEX };
