@@ -125,7 +125,7 @@
     function createBlankSlide() {
       return {
         id: uid(), layout: 'titulo', kicker: '', title: '', subtitle: '',
-        bullets: [], callout: '', table: null, images: [], note: '',
+        bullets: [], callout: '', table: null, images: [], note: '', visual: '',
         included: true, origen: 'apuntes'
       };
     }
@@ -232,6 +232,74 @@
       }
     }
 
+    function parseNotesToSlides(raw, maxBullets) {
+      var lineas = String(raw || '').split(/\r?\n/);
+      var slides = [], actual = null, limite = Number(maxBullets) || 5;
+      function cerrar() {
+        if (actual && (actual.title || actual.bullets.length)) slides.push(actual);
+        actual = null;
+      }
+      lineas.forEach(function (linea) {
+        var t = linea.trim();
+        if (/^#\s+/.test(t)) {
+          cerrar();
+          actual = createBlankSlide();
+          actual.title = t.replace(/^#\s+/, '').trim();
+        } else if (/^[-*]\s+/.test(t) && actual) {
+          if (actual.bullets.length < limite) actual.bullets.push(t.replace(/^[-*]\s+/, '').trim());
+        } else if (/^\[diagram:/.test(t) && actual) {
+          actual.visual = t.replace(/^\[diagram:/, '').replace(/\]$/, '').trim();
+        }
+      });
+      cerrar();
+      return slides;
+    }
+
+    function buildDiagramSvg(kind, params) {
+      var o = params || {};
+      var head = '<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="620" viewBox="0 0 1040 620" font-family="Calibri,Arial,sans-serif"><rect width="1040" height="620" fill="#ffffff"/>';
+      var c = '<rect x="40" y="40" width="960" height="70" rx="8" fill="#0B2545"/><text x="60" y="84" font-size="26" fill="#ffffff">';
+      var box = function (x, y, w, h, txt, fill, ink) {
+        return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="'+(fill||'#F4F4F4')+'" stroke="#B8C4D4"/>'+
+          '<text x="'+(x+10)+'" y="'+(y+h/2+5)+'" font-size="14" fill="'+(ink||'#161616')+'">'+escXml(txt)+'</text>';
+      };
+      if (kind === 'qfd') {
+        return head + c + 'Matriz QFD · Casa de la Calidad</text></rect>' +
+          box(60,150,420,50,'QUÉ: necesidades del usuario','#0F62FE','#ffffff') +
+          box(560,150,420,50,'CÓMO: parámetros técnicos','#198038','#ffffff') +
+          [9,3,1,0].map(function (v,i) { return box(560,230+i*70,420,52,'Relación '+v+' · peso '+v); }).join('') +
+          box(60,250,420,230,'Priorización: 9 fuerte · 3 media · 1 débil · 0 nula','#F1EFE8') + '</svg>';
+      }
+      if (kind === 'ishikawa') {
+        return head + c + 'Diagrama de Ishikawa · 6M</text></rect>' +
+          ['Materiales','Métodos','Mano de obra','Maquinaria','Mantenimiento','Medio ambiente'].map(function (m,i) {
+            return box(60+(i%3)*320,160+Math.floor(i/3)*140,280,70,m,'#EBF0E6');
+          }).join('') + box(380,470,280,70,'Efecto / problema','#DA1E28','#ffffff') + '</svg>';
+      }
+      if (kind === 'pert') {
+        return head + c + 'Red PERT · Camino crítico</text></rect>' +
+          ['A','B','C','D','E'].map(function (n,i) { return box(70+i*190,220,150,80,'Actividad '+n,'#13315C','#ffffff'); }).join('') +
+          '<path d="M220 260 H260 M410 260 H450 M600 260 H640 M790 260 H830" stroke="#B26A00" stroke-width="5"/>' +
+          box(70,380,900,70,'Camino crítico: '+(o.ruta||'A → B → C → D → E'),'#F1EFE8') + '</svg>';
+      }
+      if (kind === 'lids') {
+        return head + c + 'Rueda LiDS · Ecodiseño</text></rect>' +
+          ['Concepto','Diseño','Materiales','Producción','Distribución','Uso','Fin de vida'].map(function (m,i) {
+            var a = i * (2*Math.PI/7) - Math.PI/2;
+            var x = 520 + Math.cos(a)*260 - 75, y = 350 + Math.sin(a)*230 - 28;
+            return box(x,y,150,56,m,'#EBF0E6');
+          }).join('') + '</svg>';
+      }
+      if (kind === 'organigrama') {
+        return head + c + 'Organigrama de la Oficina Técnica</text></rect>' +
+          box(350,150,340,70,'Dirección de Proyecto','#0B2545','#ffffff') +
+          ['Oficina Técnica','Diseño','Planificación','Calidad','Viabilidad'].map(function (m,i) {
+            return box(40+i*196,300,176,80,m,'#F4F4F4');
+          }).join('') + '</svg>';
+      }
+      return head + c + 'Esquema técnico</text></rect>' + box(60,180,920,300,String(o.texto || 'Diagrama'),'#F4F4F4') + '</svg>';
+    }
+
     function pptxColors() {
       var tema = SLIDE_THEMES.find(function (t) { return t.id === appState.themeId; }) || SLIDE_THEMES[0];
       var acento = ACCENT_PALETTES.find(function (a) { return a.id === appState.accentId; }) || ACCENT_PALETTES[0];
@@ -240,6 +308,44 @@
         accent: tema.dark ? acento.hexDark : acento.hexLight,
         accentInk: tema.dark ? acento.inkOnDark : acento.inkOnLight
       };
+    }
+
+    function anadirImagen(dataUrl, nombre, vector, ancho, alto) {
+      var item = { id: 'img-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6),
+                   name: nombre || 'imagen', dataUrl: dataUrl, isVector: !!vector };
+      appState.images.push(item);
+      var s = appState.slides.find(function (x) { return x.id === appState.activeSlideId; });
+      if (s) {
+        s.images = s.images || [];
+        s.images.push({ dataUrl: dataUrl, name: item.name, x: 5.05, y: 1.35,
+                        w: ancho || 4.4, h: alto || 2.2 });
+      }
+      saveState();
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof renderImagesPanel === 'function') renderImagesPanel();
+      return item;
+    }
+
+    function handleFilesSelected(files) {
+      var lista = Array.prototype.slice.call(files || []);
+      return Promise.all(lista.map(function (f) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          var vector = /\.svg$/i.test(f.name || '');
+          reader.onload = function () { resolve(anadirImagen(reader.result, f.name, vector)); };
+          reader.onerror = reject;
+          if (vector) reader.readAsText(f); else reader.readAsDataURL(f);
+        });
+      })).then(function (items) {
+        if (typeof renderAll === 'function') renderAll();
+        if (typeof renderImagesPanel === 'function') renderImagesPanel();
+        return items;
+      });
+    }
+
+    function addExampleSvg(kind) {
+      var svg = buildDiagramSvg(kind);
+      return anadirImagen(svgToDataUri(svg), 'ejemplo-' + kind + '.svg', true);
     }
   </script>
 
@@ -561,6 +667,93 @@
 
     function renderAll() { renderSequence(); renderPreview(); }
 
+    function renderNotesPanel() {
+      var el = document.getElementById('panel-notes');
+      if (!el) return;
+      el.innerHTML = '<h3 style="margin:0 0 6px">Apuntes técnicos</h3>' +
+        '<p class="eyebrow">Usa # para el título de cada diapositiva y - para las viñetas.</p>' +
+        '<label class="eyebrow">Máximo de viñetas por diapositiva</label>' +
+        '<select id="parser-max" style="width:100%;margin:4px 0 10px"><option>3</option><option selected>5</option><option>7</option><option>10</option></select>' +
+        '<textarea id="notes-input" rows="14" style="width:100%;font-family:monospace;font-size:12px" placeholder="# Tema\n- Punto 1\n- Punto 2"></textarea>' +
+        '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">' +
+        '<button type="button" onclick="procesarApuntes()">Procesar apuntes</button>' +
+        '<button type="button" onclick="cargarEjemploApuntes()">Cargar ejemplo</button></div>';
+    }
+
+    function procesarApuntes() {
+      var ta = document.getElementById('notes-input');
+      var sel = document.getElementById('parser-max');
+      var slides = parseNotesToSlides(ta ? ta.value : '', sel ? sel.value : 5);
+      if (!slides.length) { showStatus('No se encontraron diapositivas. Escribe líneas que empiecen por #.', 'error'); return; }
+      appState.slides = slides;
+      appState.activeSlideId = slides[0].id;
+      saveState(); renderAll();
+      showStatus('Generadas ' + slides.length + ' diapositivas a partir de los apuntes.');
+    }
+
+    function cargarEjemploApuntes() {
+      var ta = document.getElementById('notes-input');
+      if (ta) ta.value = '# Oficina Técnica\n- Transforma ideas en soluciones técnicas viables\n- Redacción de proyectos, planos y dirección de obra\n\n# Diseño de Producto: PDS y QFD\n- El PDS convierte necesidades en requisitos medibles\n- QFD conecta los QUÉ con los CÓMO\n[diagram:qfd]\n\n# Viabilidad económica\n- VAN positivo y TIR superior a la tasa de descuento\n- Periodo de retorno descontado (PR)\n[diagram:van]';
+    }
+
+    function renderDiagramsPanel() {
+      var el = document.getElementById('panel-diagrams');
+      if (!el) return;
+      el.innerHTML = '<h3 style="margin:0 0 6px">Esquemas técnicos</h3>' +
+        '<p class="eyebrow">Se insertan en la diapositiva activa y se exportan como imagen.</p>' +
+        '<select id="diagram-kind" style="width:100%;margin:6px 0">' +
+        [['qfd','Matriz QFD · Casa de la Calidad'],['ishikawa','Ishikawa · 6M'],['pert','Red PERT · Camino crítico'],
+         ['lids','Rueda LiDS · Ecodiseño'],['organigrama','Organigrama · Oficina Técnica']]
+          .map(function (p) { return '<option value="'+p[0]+'">'+p[1]+'</option>'; }).join('') + '</select>' +
+        '<button type="button" onclick="insertarDiagrama()">Insertar diagrama en la diapositiva</button>';
+    }
+
+    function insertarDiagrama() {
+      var sel = document.getElementById('diagram-kind');
+      var kind = sel ? sel.value : 'qfd';
+      anadirImagen(svgToDataUri(buildDiagramSvg(kind)), 'diagrama-' + kind + '.svg', true);
+      renderAll(); renderImagesPanel();
+      showStatus('Diagrama ' + kind + ' insertado en la diapositiva activa.');
+    }
+
+    function renderImagesPanel() {
+      var el = document.getElementById('panel-images');
+      if (!el) return;
+      el.innerHTML = '<h3 style="margin:0 0 6px">Imágenes adjuntas</h3>' +
+        '<div id="dropzone" style="border:2px dashed #b8c4d4;border-radius:9px;padding:22px;text-align:center;margin:8px 0">' +
+        '<strong>Arrastra aquí tus esquemas o haz clic para seleccionar</strong>' +
+        '<div class="eyebrow">PNG, JPG o SVG · se integran directamente en el .pptx</div>' +
+        '<input id="file-input" type="file" accept=".png,.jpg,.jpeg,.svg" multiple style="width:100%;margin-top:10px" /></div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">' +
+        '<button type="button" onclick="addExampleSvg(\'lids\')">+ Ejemplo SVG: Rueda LiDS</button>' +
+        '<button type="button" onclick="addExampleSvg(\'organigrama\')">+ Ejemplo SVG: Organigrama OT</button></div>' +
+        '<div class="eyebrow">Biblioteca de imágenes adjuntas</div>' +
+        '<div id="image-library" style="max-height:220px;overflow:auto;margin-top:6px">' +
+        (appState.images.length ? appState.images.map(function (im) {
+          return '<div style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #eee;padding:5px">' +
+            '<img src="'+esc(im.dataUrl)+'" style="width:38px;height:28px;object-fit:contain" />' +
+            '<span style="flex:1;font-size:12px">'+esc(im.name)+'</span>' +
+            '<button type="button" onclick="quitarImagen(\''+im.id+'\')">Quitar</button></div>';
+        }).join('') : '<div class="eyebrow">No hay imágenes todavía.</div>') + '</div>';
+      var input = document.getElementById('file-input');
+      if (input) input.addEventListener('change', function () { handleFilesSelected(input.files); });
+      var dz = document.getElementById('dropzone');
+      if (dz) {
+        dz.addEventListener('dragover', function (e) { e.preventDefault(); });
+        dz.addEventListener('drop', function (e) { e.preventDefault(); handleFilesSelected(e.dataTransfer.files); });
+      }
+    }
+
+    function quitarImagen(id) {
+      var quitada = appState.images.find(function (im) { return im.id === id; });
+      var nombre = quitada ? quitada.name : '';
+      appState.images = appState.images.filter(function (im) { return im.id !== id; });
+      appState.slides.forEach(function (s) {
+        s.images = (s.images || []).filter(function (im) { return im.name !== nombre; });
+      });
+      saveState(); renderAll(); renderImagesPanel();
+    }
+
     function renderThemePanel() {
       var el = document.getElementById('panel-theme');
       if (!el) return;
@@ -608,6 +801,9 @@
       document.getElementById('btn-download').addEventListener('click', function () {
         downloadPptx();
       });
+      renderNotesPanel();
+      renderDiagramsPanel();
+      renderImagesPanel();
       renderThemePanel();
       renderAll();
     });

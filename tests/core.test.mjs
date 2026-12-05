@@ -30,6 +30,15 @@ test('initApp tolera JSON corrupto y versión antigua', () => {
   assert.ok(ctx.appState.slides.length > 0);
 });
 
+test('parseNotesToSlides convierte títulos y viñetas', () => {
+  const ctx = loadCore();
+  const slides = ctx.parseNotesToSlides('# Tema A\n- Punto 1\n- Punto 2\n# Tema B\n- Punto 3', 5);
+  assert.equal(slides.length, 2);
+  assert.equal(slides[0].title, 'Tema A');
+  assert.deepEqual(Array.from(slides[0].bullets), ['Punto 1', 'Punto 2']);
+  assert.equal(slides[1].title, 'Tema B');
+});
+
 test('pptxColors aplica acento claro sobre tema claro y oscuro sobre tema oscuro', () => {
   const ctx = loadCore();
   ctx.initApp();
