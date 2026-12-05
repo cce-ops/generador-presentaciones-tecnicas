@@ -4,8 +4,93 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Generador de Presentaciones Técnicas</title>
+  <style>
+    :root { --bg:#f4f6f8; --panel:#fff; --ink:#161616; --muted:#5b6470; --border:#d8dde4; --accent:#0F62FE; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    button { font:inherit; cursor:pointer; border:1px solid var(--border); background:#fff; color:var(--ink); padding:6px 10px; border-radius:7px; }
+    button:hover { background:#eef2f7; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 18px; background:#12324f; color:#fff; }
+    .topbar h1 { font-size:18px; margin:0; } .topbar p { margin:3px 0 0; opacity:.85; font-size:12px; }
+    .topbar button { background:#fff; color:#12324f; font-weight:700; }
+    .app { display:grid; grid-template-columns:minmax(320px,420px) 1fr; gap:14px; padding:14px; max-width:1500px; margin:auto; }
+    .panel-left,.panel-main { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .tabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px; }
+    .tabs button.is-active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .tab-panel { display:none; } .tab-panel.is-active { display:block; }
+    .seq-head,.preview-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+    .eyebrow { text-transform:uppercase; letter-spacing:.06em; font-size:11px; color:var(--muted); font-weight:700; }
+    .seq-actions { display:flex; flex-wrap:wrap; gap:4px; }
+    #filmstrip { display:flex; gap:8px; overflow:auto; padding:4px 2px 10px; }
+    .thumb { min-width:132px; max-width:132px; text-align:left; border:1px solid var(--border); border-radius:7px; padding:8px; background:#fafbfc; }
+    .thumb.is-active { border-color:var(--accent); box-shadow:0 0 0 2px rgba(15,98,254,.18); }
+    .thumb .num { font-size:10px; color:var(--muted); font-weight:700; }
+    .thumb .ttl { font-size:12px; font-weight:700; margin-top:5px; line-height:1.25; }
+    .thumb .tag { font-size:9px; color:var(--muted); margin-top:5px; }
+    #slide-canvas { width:100%; aspect-ratio:16/9; border:1px solid var(--border); border-radius:8px; padding:4%; background:#fff; overflow:hidden; }
+    #slide-canvas h2 { margin:0 0 1.5%; font-size:clamp(16px,2.4vw,32px); }
+    #slide-canvas p { margin:0 0 1.5%; color:var(--muted); font-size:clamp(11px,1.2vw,16px); }
+    #slide-canvas ul { margin:2% 0 0; padding-left:3%; font-size:clamp(10px,1.1vw,15px); }
+    .kicker { font-size:11px; color:var(--accent); font-weight:800; letter-spacing:.08em; }
+    #status-banner { position:fixed; bottom:14px; right:14px; background:#12324f; color:#fff; padding:10px 14px; border-radius:8px; font-size:13px; max-width:420px; display:none; }
+    @media (max-width:900px) { .app { grid-template-columns:1fr; } }
+  </style>
 </head>
 <body>
+  <header class="topbar">
+    <div>
+      <h1>Generador de Presentaciones Técnicas</h1>
+      <p>Apuntes, simuladores e imágenes → diapositivas → archivo .pptx editable, sin servidor.</p>
+    </div>
+    <button type="button" id="btn-download">Descargar .pptx</button>
+  </header>
+
+  <div class="app">
+    <aside class="panel-left">
+      <div class="tabs" id="tabs">
+        <button type="button" data-tab="notes" class="is-active">Apuntes</button>
+        <button type="button" data-tab="diagrams">Diagramas</button>
+        <button type="button" data-tab="images">Imágenes</button>
+        <button type="button" data-tab="slide">Diapositiva</button>
+        <button type="button" data-tab="theme">Tema y color</button>
+        <button type="button" data-tab="lab">Laboratorio</button>
+      </div>
+      <div class="tab-panel is-active" id="panel-notes"></div>
+      <div class="tab-panel" id="panel-diagrams"></div>
+      <div class="tab-panel" id="panel-images"></div>
+      <div class="tab-panel" id="panel-slide"></div>
+      <div class="tab-panel" id="panel-theme"></div>
+      <div class="tab-panel" id="panel-lab"></div>
+    </aside>
+
+    <main class="panel-main">
+      <section class="sequence">
+        <div class="seq-head">
+          <span class="eyebrow">Secuencia de la presentación</span>
+          <div class="seq-actions">
+            <button type="button" onclick="addSlide();renderAll()">+ Añadir diapositiva</button>
+            <button type="button" onclick="duplicateSlide();renderAll()">Duplicar</button>
+            <button type="button" onclick="moveSlide(-1);renderAll()">Subir</button>
+            <button type="button" onclick="moveSlide(1);renderAll()">Bajar</button>
+            <button type="button" onclick="deleteSlide();renderAll()">Eliminar</button>
+          </div>
+        </div>
+        <div id="filmstrip"></div>
+      </section>
+      <section class="preview">
+        <div class="preview-head">
+          <span class="eyebrow" id="slide-label"></span>
+          <div class="seq-actions">
+            <button type="button" onclick="moveSlideSelection(-1)">← Anterior</button>
+            <button type="button" onclick="moveSlideSelection(1)">Siguiente →</button>
+          </div>
+        </div>
+        <div id="slide-canvas"></div>
+      </section>
+    </main>
+  </div>
+  <div id="status-banner" role="status"></div>
+
   <script id="core-logic">
     var STORE_KEY = 'generador-presentaciones-tecnicas-v1';
 
@@ -89,6 +174,126 @@
         saveState();
       }
     }
+
+    function activeIndex() {
+      return appState.slides.findIndex(function (s) { return s.id === appState.activeSlideId; });
+    }
+
+    function addSlide() {
+      var slide = createBlankSlide();
+      appState.slides.push(slide);
+      appState.activeSlideId = slide.id;
+      saveState();
+      return slide;
+    }
+
+    function duplicateSlide() {
+      var i = activeIndex();
+      if (i < 0) return null;
+      var copia = JSON.parse(JSON.stringify(appState.slides[i]));
+      copia.id = uid();
+      appState.slides.splice(i + 1, 0, copia);
+      appState.activeSlideId = copia.id;
+      saveState();
+      return copia;
+    }
+
+    function moveSlide(dir) {
+      var i = activeIndex();
+      var j = i + dir;
+      if (i < 0 || j < 0 || j >= appState.slides.length) return false;
+      var tmp = appState.slides[i];
+      appState.slides[i] = appState.slides[j];
+      appState.slides[j] = tmp;
+      saveState();
+      return true;
+    }
+
+    function deleteSlide() {
+      var i = activeIndex();
+      if (i < 0 || appState.slides.length <= 1) return false;
+      appState.slides.splice(i, 1);
+      appState.activeSlideId = appState.slides[Math.min(i, appState.slides.length - 1)].id;
+      saveState();
+      return true;
+    }
+  </script>
+
+  <script id="ui-logic">
+    function esc(txt) {
+      return String(txt == null ? '' : txt).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function showStatus(msg, tone) {
+      var el = document.getElementById('status-banner');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.background = tone === 'error' ? '#8b1a1a' : '#12324f';
+      el.style.display = 'block';
+      window.clearTimeout(showStatus._t);
+      showStatus._t = window.setTimeout(function () { el.style.display = 'none'; }, 4200);
+    }
+
+    function renderSequence() {
+      var strip = document.getElementById('filmstrip');
+      if (!strip) return;
+      strip.innerHTML = appState.slides.map(function (s, i) {
+        return '<button type="button" class="thumb ' + (s.id === appState.activeSlideId ? 'is-active' : '') +
+          '" onclick="setActiveSlide(\'' + s.id + '\');renderAll()">' +
+          '<span class="num">' + String(i + 1).padStart(2, '0') + (s.included ? '' : ' · oculta') + '</span>' +
+          '<div class="ttl">' + esc(s.title || 'Sin título') + '</div>' +
+          '<div class="tag">' + esc(s.layout || 'titulo') + (s.origen ? ' · ' + esc(s.origen) : '') + '</div></button>';
+      }).join('');
+    }
+
+    function renderPreview() {
+      var canvas = document.getElementById('slide-canvas');
+      var label = document.getElementById('slide-label');
+      if (!canvas) return;
+      var s = appState.slides.find(function (x) { return x.id === appState.activeSlideId; }) || appState.slides[0];
+      if (!s) return;
+      var tema = SLIDE_THEMES.find(function (t) { return t.id === appState.themeId; }) || SLIDE_THEMES[0];
+      var acento = ACCENT_PALETTES.find(function (a) { return a.id === appState.accentId; }) || ACCENT_PALETTES[0];
+      var accent = tema.dark ? acento.hexDark : acento.hexLight;
+      canvas.style.background = '#' + tema.bg;
+      canvas.style.color = '#' + tema.ink;
+      var img = (s.images && s.images[0]) ? '<img src="' + esc(s.images[0].dataUrl) + '" style="max-width:38%;float:right;border-radius:6px" />' : '';
+      canvas.innerHTML = img + (s.kicker ? '<div class="kicker" style="color:#' + accent + '">' + esc(s.kicker) + '</div>' : '') +
+        '<h2>' + esc(s.title) + '</h2>' + (s.subtitle ? '<p>' + esc(s.subtitle) + '</p>' : '') +
+        '<ul>' + (s.bullets || []).map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>';
+      if (label) label.textContent = 'DIAPOSITIVA ' + String(activeIndex() + 1).padStart(2, '0') + ' DE ' +
+        String(appState.slides.length).padStart(2, '0') + ' · VISTA PREVIA EN VIVO (16:9)';
+    }
+
+    function renderAll() { renderSequence(); renderPreview(); }
+
+    function moveSlideSelection(dir) {
+      var j = activeIndex() + dir;
+      if (j < 0 || j >= appState.slides.length) return;
+      setActiveSlide(appState.slides[j].id);
+      renderAll();
+    }
+
+    function switchTab(key) {
+      Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
+        b.classList.toggle('is-active', b.dataset.tab === key);
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.tab-panel'), function (p) {
+        p.classList.toggle('is-active', p.id === 'panel-' + key);
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      initApp();
+      Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
+        b.addEventListener('click', function () { switchTab(b.dataset.tab); });
+      });
+      document.getElementById('btn-download').addEventListener('click', function () {
+        showStatus('La exportación .pptx se activará en el siguiente paso de la implementación.', 'error');
+      });
+      renderAll();
+    });
   </script>
 </body>
 </html>

@@ -29,3 +29,33 @@ test('initApp tolera JSON corrupto y versión antigua', () => {
   assert.doesNotThrow(() => ctx.initApp());
   assert.ok(ctx.appState.slides.length > 0);
 });
+
+test('duplicateSlide inserta copia después de la activa', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const id = ctx.appState.activeSlideId;
+  const n = ctx.appState.slides.length;
+  ctx.duplicateSlide();
+  assert.equal(ctx.appState.slides.length, n + 1);
+  assert.equal(ctx.appState.slides[n].title, ctx.appState.slides.find(s => s.id === id).title);
+  assert.notEqual(ctx.appState.slides[n].id, id);
+});
+
+test('moveSlide(-1) respeta el extremo superior', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const first = ctx.appState.slides[0].id;
+  ctx.setActiveSlide(first);
+  ctx.moveSlide(-1);
+  assert.equal(ctx.appState.slides[0].id, first);
+});
+
+test('deleteSlide elimina la activa y selecciona otra', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  ctx.addSlide();
+  const n = ctx.appState.slides.length;
+  ctx.deleteSlide();
+  assert.equal(ctx.appState.slides.length, n - 1);
+  assert.ok(ctx.appState.slides.some(s => s.id === ctx.appState.activeSlideId));
+});
