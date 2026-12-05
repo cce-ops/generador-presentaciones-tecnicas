@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadCore, loadUI, zipEntryText } from './helpers.mjs';
+
+test('el estado inicial es la plantilla de 4 diapositivas del Conversor', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  assert.deepEqual(Array.from(ctx.appState.slides.map(s => s.layout)),
+    ['portada', 'metricas', 'dos_columnas', 'proceso']);
+  assert.equal(ctx.appState.slides[0].title, 'Responsabilidad Ingenieril, Economía Circular y Ecodiseño');
+  assert.equal(ctx.appState.themeId, 'ecodiseno-canopy');
+  assert.equal(ctx.appState.accentId, 'verde');
+});
+
+test('restaurarPlantilla recupera las 4 diapositivas', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  ctx.addSlide();
+  ctx.appState.slides[0].title = 'Cambio';
+  ctx.restaurarPlantilla();
+  assert.equal(ctx.appState.slides.length, 4);
+  assert.equal(ctx.appState.slides[0].title, 'Responsabilidad Ingenieril, Economía Circular y Ecodiseño');
+});
+
+test('se puede añadir una tabla desde el lienzo', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const t = ctx.anadirTabla();
+  assert.equal(t.headers.length, 2);
+  const s = ctx.appState.slides.find(x => x.id === ctx.appState.activeSlideId);
+  assert.ok(s.tables.some(x => x.id === t.id));
+  assert.ok(t.x != null && t.y != null && t.w != null && t.h != null);
+});
+
+test('mover y redimensionar tablas e imágenes actualiza su geometría', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const t = ctx.anadirTabla();
+  ctx.moverElemento('tabla', t.id, 2, 3);
+  ctx.redimensionarElemento('tabla', t.id, 4, 2);
+  assert.equal(t.x, 2); assert.equal(t.y, 3); assert.equal(t.w, 4); assert.equal(t.h, 2);
+  const img = ctx.anadirImagen('data:image/png;base64,AA', 'x.png', false);
+  const ref = ctx.appState.slides.find(x => x.id === ctx.appState.activeSlideId).images[0];
+  ctx.moverElemento('imagen', img.id, 6, 1);
+  assert.equal(ref.x, 6);
+});
+
+test('eliminarElemento borra tablas e imágenes', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const t = ctx.anadirTabla();
+  const img = ctx.anadirImagen('data:image/png;base64,AA', 'x.png', false);
+  const s = ctx.appState.slides.find(x => x.id === ctx.appState.activeSlideId);
+  ctx.eliminarElemento('tabla', t.id);
+  ctx.eliminarElemento('imagen', img.id);
+  assert.equal(s.tables.length, 0);
+  assert.equal(s.images.length, 0);
+});
+
+test('setCanvasText escribe el campo editado en el lienzo', () => {
+  const ctx = loadUI();
+  const s = ctx.appState.slides[0];
+  ctx.setCanvasText('title', 'Título editado en el lienzo', s.id);
+  assert.equal(s.title, 'Título editado en el lienzo');
+  ctx.setCanvasText('leftTitle', 'Modelo lineal', s.id);
+  assert.equal(s.leftTitle, 'Modelo lineal');
+});
+
+test('el exportador incluye los contenidos de la plantilla por defecto', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const s1 = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide1.xml');
+  assert.match(s1, /Responsabilidad Ingenieril/);
+  const s2 = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide2.xml');
+  assert.match(s2, /Biocapacidad per c[pá]pita/);
+});

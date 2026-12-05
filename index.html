@@ -27,7 +27,13 @@
     .thumb .num { font-size:10px; color:var(--muted); font-weight:700; }
     .thumb .ttl { font-size:12px; font-weight:700; margin-top:5px; line-height:1.25; }
     .thumb .tag { font-size:9px; color:var(--muted); margin-top:5px; }
-    #slide-canvas { width:100%; aspect-ratio:16/9; border:1px solid var(--border); border-radius:8px; padding:4%; background:#fff; overflow:hidden; }
+    #slide-canvas { width:100%; aspect-ratio:16/9; border:1px solid var(--border); border-radius:8px; padding:4%; background:#fff; overflow:hidden; position:relative; }
+    .canvas-text { outline:1px dashed transparent; cursor:text; min-height:1em; }
+    .canvas-text:hover, .canvas-text:focus { outline:1px dashed #0F62FE; }
+    .canvas-obj { position:absolute; border:1px solid transparent; cursor:move; }
+    .canvas-obj:hover, .canvas-obj:focus-within { border-color:#0F62FE; background:rgba(15,98,254,.04); }
+    .obj-del { position:absolute; top:-8px; right:-8px; width:20px; height:20px; padding:0; border-radius:50%; background:#b00020; color:#fff; font-size:11px; line-height:1; }
+    .obj-resize { position:absolute; right:-6px; bottom:-6px; width:12px; height:12px; background:#0F62FE; border:2px solid #fff; cursor:nwse-resize; border-radius:2px; }
     #slide-canvas h2 { margin:0 0 1.5%; font-size:clamp(16px,2.4vw,32px); }
     #slide-canvas p { margin:0 0 1.5%; color:var(--muted); font-size:clamp(11px,1.2vw,16px); }
     #slide-canvas ul { margin:2% 0 0; padding-left:3%; font-size:clamp(10px,1.1vw,15px); }
@@ -85,6 +91,8 @@
         <div class="preview-head">
           <span class="eyebrow" id="slide-label"></span>
           <div class="seq-actions">
+            <button type="button" onclick="anadirTabla();renderAll()">+ Tabla</button>
+            <button type="button" onclick="restaurarPlantilla();renderAll()">Restaurar plantilla</button>
             <button type="button" onclick="moveSlideSelection(-1)">← Anterior</button>
             <button type="button" onclick="moveSlideSelection(1)">Siguiente →</button>
           </div>
@@ -129,21 +137,66 @@
     function createBlankSlide() {
       return {
         id: uid(), layout: 'titulo', kicker: '', title: '', subtitle: '',
-        bullets: [], callout: '', table: null, images: [], note: '', visual: '',
+        bullets: [], callout: '', table: null, tables: [], images: [], note: '', visual: '',
+        leftTitle: '', leftBullets: [], rightTitle: '', rightBullets: [], metrics: [], steps: [],
         included: true, origen: 'apuntes'
       };
     }
 
+    function plantillaSlides() {
+      var s1 = createBlankSlide();
+      s1.layout = 'portada';
+      s1.kicker = 'DISEÑO SOSTENIBLE';
+      s1.title = 'Responsabilidad Ingenieril, Economía Circular y Ecodiseño';
+      s1.subtitle = 'La ingeniería no es neutral: integrar el pensamiento de ciclo de vida (LCSA) y la rueda LiDS desde la fase de diseño.';
+      s1.note = 'Biocapacidad vs. Huella Ecológica · Cradle to Cradle · Rueda LiDS (Brezet & van Hemel)';
+
+      var s2 = createBlankSlide();
+      s2.layout = 'metricas';
+      s2.kicker = 'DIAGNÓSTICO GLOBAL';
+      s2.title = 'Biocapacidad y deuda ecológica planetaria';
+      s2.tables = [{ id: 'tab-' + s2.id, headers: ['Valor', 'Métrica', 'Nota'], rows: [
+        ['1,5 hag/hab', 'Biocapacidad per cápita', '12 000 M hectáreas globales productivas repartidas entre 8 000 M de personas.'],
+        ['2,6 hag/hab', 'Huella ecológica media', 'La huella de carbono representa ~60% del total; supera biocapacidad desde 1970.'],
+        ['1,7 planetas', 'Déficit de sostenibilidad', 'Relación 2,6 / 1,5: consumimos recursos por encima de la regeneración de la Tierra.']
+      ], x: 0.55, y: 1.6, w: 8.9, h: 3.1 }];
+      s2.note = 'Casos reales de impacto ingenieril: Rana Plaza (>1000 muertes), gestión informal de residuos y efecto isla de calor (hasta 10 °C menos en calles arboladas).';
+
+      var s3 = createBlankSlide();
+      s3.layout = 'dos_columnas';
+      s3.kicker = 'CAMBIO DE PARADIGMA';
+      s3.title = 'Economía Lineal vs. Economía Circular (Cradle to Cradle)';
+      s3.leftTitle = 'Modelo Lineal ("Tomar, hacer, desechar")';
+      s3.leftBullets = ['Asume recursos energéticos y materias primas infinitas.',
+        'Asume capacidad regenerativa ilimitada del planeta.',
+        'El crecimiento económico incrementa extracción y residuos.'];
+      s3.rightTitle = 'Modelo Circular y Evaluación LCSA';
+      s3.rightBullets = ['Reducir uso de recursos y eliminar residuos desde el diseño.',
+        'Mantener productos y materiales en uso el máximo tiempo posible.',
+        'Regenerar la naturaleza y evaluar con LCSA (LCA + LCC + S-LCA).'];
+
+      var s4 = createBlankSlide();
+      s4.layout = 'proceso';
+      s4.kicker = 'RUEDA LIDS (BREZET Y VAN HEMEL, 1997)';
+      s4.title = 'Niveles prioritarios de Ecodiseño';
+      s4.tables = [{ id: 'tab-' + s4.id, headers: ['Nivel', 'Prioridad de ecodiseño', 'Descripción'], rows: [
+        ['0', 'Nuevos conceptos', 'Máxima prioridad: desmaterialización, uso compartido o nuevos modelos de servicio.'],
+        ['1–2', 'Componentes', 'Selección de materiales de bajo impacto y reducción de masa/volumen.'],
+        ['3–4', 'Producción y logística', 'Optimización de procesos productivos limpios y de la distribución.'],
+        ['5', 'Fase de uso', 'Reducción del consumo energético, consumibles y mantenimiento en operación.']
+      ], x: 0.55, y: 1.6, w: 8.9, h: 3.1 }];
+      s4.note = 'El ecodiseño combina cumplimiento normativo ambiental con reducción de costes de ciclo de vida y ventaja competitiva.';
+      return [s1, s2, s3, s4];
+    }
+
     function defaultState() {
-      var first = createBlankSlide();
-      first.kicker = 'PROYECTOS DE INGENIERÍA';
-      first.title = 'Ciclo Completo de un Proyecto Técnico';
-      first.subtitle = 'De la Oficina Técnica al análisis de viabilidad y sostenibilidad.';
+      var slides = plantillaSlides();
       return {
-        slides: [first], activeSlideId: first.id, themeId: 'tecnico-claro', accentId: 'azul',
-        deckTitle: 'Proyectos de Ingeniería: Diseño, Gestión y Viabilidad',
-        deckMeta: { footer: 'Proyectos de Ingeniería · Visión Integral del Proyecto' },
-        images: [], simState: {}, filename: 'presentacion-tecnica'
+        slides: slides, activeSlideId: slides[0].id,
+        themeId: 'ecodiseno-canopy', accentId: 'verde',
+        deckTitle: 'Responsabilidad Ingenieril, Economía Circular y Ecodiseño',
+        deckMeta: { footer: 'Diseño Sostenible · Economía Circular · Rueda LiDS' },
+        images: [], simState: {}, filename: 'responsabilidad-ingenieril-ecodiseno'
       };
     }
 
@@ -314,6 +367,14 @@
       };
     }
 
+    function restaurarPlantilla() {
+      var base = defaultState();
+      Object.keys(base).forEach(function (k) { appState[k] = base[k]; });
+      saveState();
+      if (typeof renderAll === 'function') renderAll();
+      return appState.slides;
+    }
+
     function setDeckTitle(titulo) {
       var t = String(titulo || '').trim() || 'Presentación técnica';
       appState.deckTitle = t;
@@ -473,7 +534,7 @@
       var s = appState.slides.find(function (x) { return x.id === appState.activeSlideId; });
       if (s) {
         s.images = s.images || [];
-        s.images.push({ dataUrl: dataUrl, name: item.name, x: 5.05, y: 1.35,
+        s.images.push({ id: item.id, dataUrl: dataUrl, name: item.name, x: 5.05, y: 1.35,
                         w: ancho || 4.4, h: alto || 2.2 });
       }
       saveState();
@@ -497,6 +558,77 @@
         if (typeof renderImagesPanel === 'function') renderImagesPanel();
         return items;
       });
+    }
+
+    function tablasDe(s) {
+      return (s.tables && s.tables.length) ? s.tables : (s.table ? [s.table] : []);
+    }
+
+    function anadirTabla() {
+      var s = appState.slides.find(function (x) { return x.id === appState.activeSlideId; });
+      if (!s) return null;
+      var tabla = { id: 'tab-' + Date.now().toString(36), headers: ['Concepto', 'Valor'],
+                    rows: [['Nueva fila', '—']], x: 0.55, y: 1.6, w: 8.9, h: 2.2 };
+      s.tables = s.tables || [];
+      s.tables.push(tabla);
+      saveState();
+      if (typeof renderAll === 'function') renderAll();
+      return tabla;
+    }
+
+    function moverElemento(tipo, id, x, y) {
+      var s = appState.slides.find(function (v) { return v.id === appState.activeSlideId; });
+      if (!s) return false;
+      var tablas = tablasDe(s);
+      var obj = tipo === 'tabla' ? tablas.find(function (t) { return t.id === id; }) : (s.images || []).find(function (i) { return i.id === id; });
+      if (!obj) return false;
+      obj.x = Math.max(0, Math.min(9.7, Number(x) || 0));
+      obj.y = Math.max(0, Math.min(5.4, Number(y) || 0));
+      saveState();
+      return true;
+    }
+
+    function redimensionarElemento(tipo, id, w, h) {
+      var s = appState.slides.find(function (v) { return v.id === appState.activeSlideId; });
+      if (!s) return false;
+      var tablas = tablasDe(s);
+      var obj = tipo === 'tabla' ? tablas.find(function (t) { return t.id === id; }) : (s.images || []).find(function (i) { return i.id === id; });
+      if (!obj) return false;
+      obj.w = Math.max(0.8, Math.min(9.5, Number(w) || 0.8));
+      obj.h = Math.max(0.4, Math.min(5.2, Number(h) || 0.4));
+      saveState();
+      return true;
+    }
+
+    function eliminarElemento(tipo, id) {
+      var s = appState.slides.find(function (v) { return v.id === appState.activeSlideId; });
+      if (!s) return false;
+      if (tipo === 'tabla') {
+        var tablas = tablasDe(s);
+        if (!tablas.some(function (t) { return t.id === id; })) return false;
+        s.tables = tablas.filter(function (t) { return t.id !== id; });
+        if (s.table && s.table.id === id) s.table = null;
+      } else {
+        var antes = (s.images || []).length;
+        s.images = (s.images || []).filter(function (i) { return i.id !== id; });
+        if (s.images.length === antes) return false;
+      }
+      saveState();
+      if (typeof renderAll === 'function') renderAll();
+      return true;
+    }
+
+    function setCanvasText(campo, valor, slideId) {
+      var s = appState.slides.find(function (x) { return x.id === (slideId || appState.activeSlideId); });
+      if (!s) return false;
+      var texto = String(valor == null ? '' : valor);
+      if (campo === 'bullets' || campo === 'leftBullets' || campo === 'rightBullets') {
+        s[campo] = texto.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      } else {
+        s[campo] = texto;
+      }
+      saveState();
+      return true;
     }
 
     function addExampleSvg(kind) {
@@ -736,15 +868,26 @@
         sl.addText(s.title || '', { x:0.55, y:0.55, w:8.9, h:0.55, fontSize:22, bold:true, color:colors.ink });
         if (s.subtitle) sl.addText(s.subtitle, { x:0.55, y:1.05, w:8.9, h:0.5, fontSize:13, color:colors.muted });
         var y = s.subtitle ? 1.6 : 1.2;
-        if (s.bullets && s.bullets.length) {
+        if (s.leftTitle || s.rightTitle) {
+          if (s.leftTitle) sl.addText(s.leftTitle, { x:0.55, y:y, w:4.2, h:0.4, fontSize:14, bold:true, color:colors.accent });
+          if (s.leftBullets && s.leftBullets.length)
+            sl.addText(s.leftBullets.map(function (b) { return { text:b, options:{ bullet:true } }; }),
+              { x:0.55, y:y+0.45, w:4.2, h:3.4, fontSize:12, color:colors.ink });
+          if (s.rightTitle) sl.addText(s.rightTitle, { x:5.05, y:y, w:4.4, h:0.4, fontSize:14, bold:true, color:colors.accent });
+          if (s.rightBullets && s.rightBullets.length)
+            sl.addText(s.rightBullets.map(function (b) { return { text:b, options:{ bullet:true } }; }),
+              { x:5.05, y:y+0.45, w:4.4, h:3.4, fontSize:12, color:colors.ink });
+        } else if (s.bullets && s.bullets.length) {
           sl.addText(s.bullets.map(function (b) { return { text:b, options:{ bullet:true } }; }),
             { x:0.55, y:y, w:5.0, h:3.6, fontSize:13, color:colors.ink });
         }
-        if (s.table && s.table.rows && s.table.rows.length) {
-          sl.addTable([s.table.headers || []].concat(s.table.rows),
-            { x:5.05, y:1.35, w:4.4, h:3.2, headerFill:colors.accent, headerColor:colors.accentInk,
+        tablasDe(s).forEach(function (t) {
+          if (!t.rows || !t.rows.length) return;
+          sl.addTable([t.headers || []].concat(t.rows),
+            { x:t.x || 0.55, y:t.y || 1.6, w:t.w || 8.9, h:t.h || 2.2,
+              headerFill:colors.accent, headerColor:colors.accentInk,
               rowFill:colors.card, rowColor:colors.ink });
-        }
+        });
         (s.images || []).forEach(function (img) {
           var h = Math.min(Number(img.h) || 2.2, 3.4);
           var y = Math.min(Math.max(Number(img.y) || 1.35, 1.2), 5.625 - h - 0.1);
@@ -824,12 +967,106 @@
       var accent = tema.dark ? acento.hexDark : acento.hexLight;
       canvas.style.background = '#' + tema.bg;
       canvas.style.color = '#' + tema.ink;
-      var img = (s.images && s.images[0]) ? '<img src="' + esc(s.images[0].dataUrl) + '" style="max-width:38%;float:right;border-radius:6px" />' : '';
-      canvas.innerHTML = img + (s.kicker ? '<div class="kicker" style="color:#' + accent + '">' + esc(s.kicker) + '</div>' : '') +
-        '<h2>' + esc(s.title) + '</h2>' + (s.subtitle ? '<p>' + esc(s.subtitle) + '</p>' : '') +
-        '<ul>' + (s.bullets || []).map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>';
+      var txt = function (campo, valor, tag, estilo) {
+        return '<' + tag + ' class="canvas-text" data-campo="' + campo + '" contenteditable="true" ' +
+          'style="' + (estilo || '') + '" onblur="setCanvasText(\'' + campo + '\',this.innerText,\'' + s.id + '\')">' +
+          esc(valor) + '</' + tag + '>';
+      };
+      var lista = function (campo, items, lado) {
+        return '<ul class="canvas-text" data-campo="' + campo + '" contenteditable="true" ' +
+          'style="' + (lado ? 'width:44%;' : 'width:88%;') + 'margin:0;padding-left:20px" ' +
+          'onblur="setCanvasText(\'' + campo + '\',this.innerText,\'' + s.id + '\')">' +
+          (items || []).map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>';
+      };
+      var html = '';
+      if (s.kicker) html += txt('kicker', s.kicker, 'div', 'color:#' + accent + ';font-size:11px;font-weight:800;letter-spacing:.08em');
+      html += txt('title', s.title, 'h2', 'margin:4px 0;font-size:clamp(16px,2.3vw,30px)');
+      if (s.subtitle) html += txt('subtitle', s.subtitle, 'p', 'color:' + tema.muted + ';font-size:clamp(11px,1.2vw,16px);margin:0 0 8px');
+      if (s.leftTitle || s.rightTitle) {
+        html += '<div style="display:flex;gap:4%">' +
+          '<div style="width:48%">' + txt('leftTitle', s.leftTitle, 'strong', 'color:#' + accent) + lista('leftBullets', s.leftBullets, true) + '</div>' +
+          '<div style="width:48%">' + txt('rightTitle', s.rightTitle, 'strong', 'color:#' + accent) + lista('rightBullets', s.rightBullets, true) + '</div></div>';
+      } else if (s.bullets && s.bullets.length) {
+        html += lista('bullets', s.bullets, false);
+      }
+      tablasDe(s).forEach(function (t) {
+        if (!t.rows) return;
+        html += '<div class="canvas-obj" data-elem="tabla" data-id="' + t.id + '" style="left:' + ((t.x||0.55)/10*100) + '%;top:' + ((t.y||1.6)/5.625*100) + '%;width:' + ((t.w||8.9)/10*100) + '%;height:' + ((t.h||2.2)/5.625*100) + '%">' +
+          '<table style="width:100%;font-size:10px;border-collapse:collapse"><thead><tr>' +
+          (t.headers||[]).map(function (h) { return '<th style="background:#' + accent + ';color:#' + tema.bg + ';padding:3px">' + esc(h) + '</th>'; }).join('') +
+          '</tr></thead><tbody>' + t.rows.map(function (r) {
+            return '<tr>' + r.map(function (c) { return '<td style="border:1px solid ' + tema.border + ';padding:2px;color:#' + tema.ink + '">' + esc(c) + '</td>'; }).join('') + '</tr>';
+          }).join('') + '</tbody></table>' + controlesObjeto() + '</div>';
+      });
+      (s.images || []).forEach(function (im) {
+        html += '<div class="canvas-obj" data-elem="imagen" data-id="' + im.id + '" style="left:' + ((im.x||5.05)/10*100) + '%;top:' + ((im.y||1.35)/5.625*100) + '%;width:' + ((im.w||4.4)/10*100) + '%;height:' + ((im.h||2.2)/5.625*100) + '%">' +
+          '<img src="' + esc(im.dataUrl) + '" style="width:100%;height:calc(100% - 14px);object-fit:contain" />' + controlesObjeto() + '</div>';
+      });
+      if (s.callout) html += txt('callout', s.callout, 'div', 'margin-top:6px;padding:4px;background:#' + tema.card);
+      canvas.innerHTML = html;
+      enlazarCanvas(canvas);
       if (label) label.textContent = 'DIAPOSITIVA ' + String(activeIndex() + 1).padStart(2, '0') + ' DE ' +
-        String(appState.slides.length).padStart(2, '0') + ' · VISTA PREVIA EN VIVO (16:9)';
+        String(appState.slides.length).padStart(2, '0') + ' · VISTA PREVIA EN VIVO (16:9) · EDICIÓN DIRECTA';
+    }
+
+    function controlesObjeto() {
+      return '<button type="button" class="obj-del" data-del="1" title="Eliminar">✕</button>' +
+             '<span class="obj-resize" data-resize="1" title="Redimensionar"></span>';
+    }
+
+    function enlazarCanvas(canvas) {
+      canvas.querySelectorAll('[data-del]').forEach(function (b) {
+        b.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var obj = b.closest('.canvas-obj');
+          eliminarElemento(obj.dataset.elem, obj.dataset.id);
+        });
+      });
+      canvas.querySelectorAll('.canvas-obj').forEach(function (obj) {
+        obj.addEventListener('mousedown', function (e) {
+          if (e.target.hasAttribute('data-resize') || e.target.hasAttribute('data-del')) return;
+          e.preventDefault();
+          var startX = e.clientX, startY = e.clientY;
+          var x0 = parseFloat(obj.style.left) / 10, y0 = parseFloat(obj.style.top) / 5.625;
+          var resize = false;
+          var w0 = parseFloat(obj.style.width) / 10, h0 = parseFloat(obj.style.height) / 5.625;
+          if (e.target.hasAttribute('data-resize')) resize = true;
+          function mover(ev) {
+            var dx = (ev.clientX - startX) / canvas.clientWidth * 10;
+            var dy = (ev.clientY - startY) / canvas.clientHeight * 5.625;
+            if (resize) redimensionarElemento(obj.dataset.elem, obj.dataset.id, w0 + dx, h0 + dy);
+            else moverElemento(obj.dataset.elem, obj.dataset.id, x0 + dx, y0 + dy);
+            renderPreview();
+          }
+          function fin() {
+            document.removeEventListener('mousemove', mover);
+            document.removeEventListener('mouseup', fin);
+          }
+          document.addEventListener('mousemove', mover);
+          document.addEventListener('mouseup', fin);
+        });
+      });
+      canvas.querySelectorAll('[data-resize]').forEach(function (h) {
+        h.addEventListener('mousedown', function (e) {
+          e.stopPropagation();
+          var obj = h.closest('.canvas-obj');
+          var startX = e.clientX, startY = e.clientY;
+          var w0 = parseFloat(obj.style.width) / 10, h0 = parseFloat(obj.style.height) / 5.625;
+          function mover(ev) {
+            redimensionarElemento(obj.dataset.elem, obj.dataset.id,
+              w0 + (ev.clientX - startX) / canvas.clientWidth * 10,
+              h0 + (ev.clientY - startY) / canvas.clientHeight * 5.625);
+            renderPreview();
+          }
+          function fin() {
+            document.removeEventListener('mousemove', mover);
+            document.removeEventListener('mouseup', fin);
+          }
+          document.addEventListener('mousemove', mover);
+          document.addEventListener('mouseup', fin);
+        });
+      });
     }
 
     function renderAll() { renderSequence(); renderPreview(); renderSlidePanel(); }

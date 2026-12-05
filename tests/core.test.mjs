@@ -58,10 +58,12 @@ test('duplicateSlide inserta copia después de la activa', () => {
   ctx.initApp();
   const id = ctx.appState.activeSlideId;
   const n = ctx.appState.slides.length;
+  const original = ctx.appState.slides.find(s => s.id === id);
   ctx.duplicateSlide();
   assert.equal(ctx.appState.slides.length, n + 1);
-  assert.equal(ctx.appState.slides[n].title, ctx.appState.slides.find(s => s.id === id).title);
-  assert.notEqual(ctx.appState.slides[n].id, id);
+  const copia = ctx.appState.slides[ctx.appState.slides.indexOf(original) + 1];
+  assert.equal(copia.title, original.title);
+  assert.notEqual(copia.id, id);
 });
 
 test('moveSlide(-1) respeta el extremo superior', () => {
