@@ -70,14 +70,6 @@ test('punto de equilibrio y VAN sin TIR devuelven avisos explícitos', () => {
   assert.match(van.aviso, /TIR/i);
 });
 
-test('el título y el nombre de archivo de la presentación se pueden cambiar', () => {
-  const ctx = loadCore();
-  ctx.initApp();
-  ctx.setDeckTitle('Mi proyecto técnico');
-  assert.equal(ctx.appState.deckTitle, 'Mi proyecto técnico');
-  assert.equal(ctx.appState.filename, 'Mi_proyecto_tecnico');
-});
-
 test('los diagramas SVG generados tienen rects equilibrados', () => {
   const ctx = loadCore();
   ['qfd', 'ishikawa', 'pert', 'lids', 'organigrama'].forEach(function (kind) {

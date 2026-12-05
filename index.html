@@ -55,10 +55,7 @@
       <h1>Generador de Presentaciones Técnicas</h1>
       <p>Apuntes, simuladores e imágenes → diapositivas → archivo .pptx editable, sin servidor.</p>
     </div>
-    <div style="display:flex;flex-direction:column;gap:4px">
-      <input id="deck-title" value="Proyectos de Ingeniería: Diseño, Gestión y Viabilidad" style="padding:5px;min-width:260px" />
-      <input id="deck-filename" value="presentacion-tecnica" style="padding:5px;min-width:260px" />
-    </div>
+    <div class="topbar-titulo" style="font-weight:700;letter-spacing:.02em">Generador de Presentaciones Técnicas</div>
     <button type="button" id="btn-download">Descargar .pptx</button>
   </header>
 
@@ -402,16 +399,6 @@
       appState.bodyScale = isFinite(v) && v >= 0.8 && v <= 1.8 ? v : 1;
       saveState();
       return appState.bodyScale;
-    }
-
-    function setDeckTitle(titulo) {
-      var t = String(titulo || '').trim() || 'Presentación técnica';
-      appState.deckTitle = t;
-      var ascii = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-        .replace(/ñ/gi, 'n').replace(/[^a-zA-Z0-9_-]+/g, '_');
-      appState.filename = ascii.slice(0, 48);
-      saveState();
-      return t;
     }
 
     function r2(x) { return Math.round((Number(x) || 0) * 100) / 100; }
@@ -1375,19 +1362,11 @@
 
     document.addEventListener('DOMContentLoaded', function () {
       initApp();
-      document.getElementById('deck-title').value = appState.deckTitle;
-      document.getElementById('deck-filename').value = appState.filename;
       Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
         b.addEventListener('click', function () { switchTab(b.dataset.tab); });
       });
       document.getElementById('btn-download').addEventListener('click', function () {
         downloadPptx();
-      });
-      document.getElementById('deck-title').addEventListener('input', function () {
-        setDeckTitle(this.value); renderAll();
-      });
-      document.getElementById('deck-filename').addEventListener('input', function () {
-        appState.filename = this.value; saveState();
       });
       renderNotesPanel();
       renderDiagramsPanel();
