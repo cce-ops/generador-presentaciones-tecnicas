@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de Presentaciones Técnicas</title>
+</head>
+<body>
+  <script id="core-logic">
+    var STORE_KEY = 'generador-presentaciones-tecnicas-v1';
+
+    var SLIDE_THEMES = [
+      { id: 'tecnico-claro', name: 'Técnico Claro', sub: 'Blanco puro y capas grises', bg: 'FFFFFF', card: 'F4F4F4', ink: '161616', muted: '525252', border: 'D8D8D8', dark: false },
+      { id: 'pizarra-ejecutiva', name: 'Pizarra Ejecutiva', sub: 'Fondo oscuro de alto contraste', bg: '141B24', card: '1D2734', ink: 'F4F6F9', muted: 'B8C4D4', border: '2E3C4E', dark: true },
+      { id: 'dossier-piedra', name: 'Dossier Piedra', sub: 'Papel cálido editorial', bg: 'FAF9F5', card: 'F1EFE8', ink: '17181A', muted: '56585C', border: 'DEDAD0', dark: false },
+      { id: 'blueprint-industrial', name: 'Blueprint Industrial', sub: 'Azul marino técnico', bg: '0B2545', card: '13315C', ink: 'EEF4ED', muted: 'B9CBE0', border: '274C77', dark: true },
+      { id: 'ecodiseno-canopy', name: 'Ecodiseño Natural', sub: 'Tonos orgánicos de sostenibilidad', bg: 'F6F8F4', card: 'EBF0E6', ink: '182419', muted: '485B4A', border: 'CED9C6', dark: false }
+    ];
+
+    var ACCENT_PALETTES = [
+      { id: 'azul', label: 'Azul Señal', hexLight: '0F62FE', hexDark: '6EA6FF', inkOnLight: 'FFFFFF', inkOnDark: '0F1722' },
+      { id: 'petrol', label: 'Pizarra Petrol', hexLight: '1F4E5F', hexDark: '67B7D1', inkOnLight: 'FFFFFF', inkOnDark: '0F1722' },
+      { id: 'verde', label: 'Verde Sostenible', hexLight: '198038', hexDark: '52C478', inkOnLight: 'FFFFFF', inkOnDark: '0F1722' },
+      { id: 'ambar', label: 'Ámbar Dossier', hexLight: 'B26A00', hexDark: 'F2B705', inkOnLight: 'FFFFFF', inkOnDark: '17181A' },
+      { id: 'carmesi', label: 'Carmesí Crítico', hexLight: 'DA1E28', hexDark: 'FF7A82', inkOnLight: 'FFFFFF', inkOnDark: '17181A' },
+      { id: 'purpura', label: 'Púrpura I+D', hexLight: '6929C4', hexDark: 'B48BFF', inkOnLight: 'FFFFFF', inkOnDark: '0F1722' }
+    ];
+
+    var appState = {
+      slides: [], activeSlideId: null, themeId: 'tecnico-claro', accentId: 'azul',
+      deckTitle: 'Proyectos de Ingeniería: Diseño, Gestión y Viabilidad',
+      deckMeta: { footer: 'Proyectos de Ingeniería · Visión Integral del Proyecto' },
+      images: [], simState: {}, filename: 'presentacion-tecnica'
+    };
+
+    function uid() {
+      return 'slide-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function createBlankSlide() {
+      return {
+        id: uid(), layout: 'titulo', kicker: '', title: '', subtitle: '',
+        bullets: [], callout: '', table: null, images: [], note: '',
+        included: true, origen: 'apuntes'
+      };
+    }
+
+    function defaultState() {
+      var first = createBlankSlide();
+      first.kicker = 'PROYECTOS DE INGENIERÍA';
+      first.title = 'Ciclo Completo de un Proyecto Técnico';
+      first.subtitle = 'De la Oficina Técnica al análisis de viabilidad y sostenibilidad.';
+      return {
+        slides: [first], activeSlideId: first.id, themeId: 'tecnico-claro', accentId: 'azul',
+        deckTitle: 'Proyectos de Ingeniería: Diseño, Gestión y Viabilidad',
+        deckMeta: { footer: 'Proyectos de Ingeniería · Visión Integral del Proyecto' },
+        images: [], simState: {}, filename: 'presentacion-tecnica'
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('No se pudo guardar el estado local', e);
+      }
+    }
+
+    function initApp() {
+      var raw = null;
+      try { raw = localStorage.getItem(STORE_KEY); } catch (e) { raw = null; }
+      var data = null;
+      try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+      var valido = data && Array.isArray(data.slides) && data.slides.length > 0 &&
+        data.slides.every(function (s) { return s && typeof s.id === 'string' && Array.isArray(s.bullets); });
+      var base = valido ? data : defaultState();
+      Object.keys(base).forEach(function (k) { appState[k] = base[k]; });
+      if (!appState.slides.some(function (s) { return s.id === appState.activeSlideId; })) {
+        appState.activeSlideId = appState.slides[0].id;
+      }
+      if (!appState.images || !Array.isArray(appState.images)) appState.images = [];
+      if (!appState.simState || typeof appState.simState !== 'object') appState.simState = {};
+      return appState;
+    }
+
+    function setActiveSlide(id) {
+      if (appState.slides.some(function (s) { return s.id === id; })) {
+        appState.activeSlideId = id;
+        saveState();
+      }
+    }
+  </script>
+</body>
+</html>
