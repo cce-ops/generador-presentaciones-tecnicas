@@ -135,3 +135,8 @@ generador-presentaciones-tecnicas/
 - **Fusión de motores PPTX:** mitigado eligiendo el del Generador y ampliándolo, sin mantener dos.
 - **Tamaño del archivo:** aceptado (aprox. 150–200 KB) a cambio de portabilidad.
 - **SVG en PowerPoint:** se rasteriza a PNG antes de incrustar, como en el original.
+
+## 12. Enmienda 2026-12-05 (aprobada por el usuario)
+
+1. **Plantilla por defecto del Conversor**: cuatro diapositivas (`portada`, `metricas`, `dos_columnas`, `proceso`) con los contenidos reales de *Diseño Sostenible, Economía Circular y Ecodiseño*, tema `ecodiseno-canopy` y acento `verde`. Se aplica solo si no hay estado guardado; un botón *Restaurar plantilla* permite recuperarla sin borrar otros trabajos salvo confirmación.
+2. **Edición directa en el lienzo**: texto editable con `contenteditable` (kicker, título, subtítulo, viñetas, columnas, callout y nota); tablas e imágenes seleccionables, movibles con arrastre, redimensionables desde una esquina y borrables con un botón; botón *+ Tabla* en el lienzo. La pestaña *Diapositiva* sigue siendo el editor preciso alternativo. Mismo modelo de datos para ambas vías.
