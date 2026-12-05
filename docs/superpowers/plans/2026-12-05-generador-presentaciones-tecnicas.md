@@ -430,3 +430,16 @@ git commit -m "docs: README y verificación final del generador"
 - **Cobertura del spec:** §3 arquitectura → Task 1/4; §4.1 pestañas → Tasks 2/3/5/6; §4.2 secuencia → Task 2; §4.3 estado → Task 1; §5 simuladores → Task 6; §6 modelo → Task 1; §7 errores → Tasks 1/4/6; §8 verificación → Tasks 4/7; §9 criterios → Task 7. Sin huecos.
 - **Tipos y nombres:** `pptxColors()`, `createBlankSlide()`, `syncSimulatorToSlide(id)` y los seis `calc*` se usan con los mismos nombres en todas las tareas.
 - **Proporción:** el plan decide nombres, claves, valores y pruebas; no transcribe el cuerpo de los algoritmos salvo la firma y las aserciones.
+
+### Task 8: Plantilla del Conversor y restauración
+
+- [ ] Prueba: `defaultState()` devuelve 4 diapositivas con layouts `portada, metricas, dos_columnas, proceso` y tema `ecodiseno-canopy`/`verde`.
+- [ ] Prueba: `restaurarPlantilla()` reemplaza el estado por esas 4 diapositivas.
+- [ ] Implementar `defaultState()` con los datos literales del Conversor, `restaurarPlantilla()` y el botón en la cabecera.
+- [ ] Verificar `node --test tests/*.test.mjs` y el lienzo en navegador.
+
+### Task 9: Edición directa en el lienzo
+
+- [ ] Pruebas: `anadirTabla()`, `moverElemento(tipo,id,x,y)`, `redimensionarElemento(tipo,id,w,h)`, `eliminarElemento(tipo,id)` y `setCanvasText(campo,valor)`.
+- [ ] Implementar contenido editable, selección, arrastre, redimensionado, borrado y botón *+ Tabla*; `renderPreview()` enlaza los eventos y `buildDeck()` exporta las tablas con su geometría.
+- [ ] Verificar suite y navegador; confirmar que el `.pptx` se abre en LibreOffice.
