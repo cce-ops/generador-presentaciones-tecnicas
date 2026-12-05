@@ -310,6 +310,146 @@
       };
     }
 
+    function r2(x) { return Math.round((Number(x) || 0) * 100) / 100; }
+    function r6(x) { return Math.round((Number(x) || 0) * 1e6) / 1e6; }
+    function n(v) { var x = Number(v); return isFinite(x) ? x : 0; }
+
+    function calcVanTirPr(d) {
+      var i0 = n(d.i0), tmar = n(d.tmar) / 100, flujos = (d.flujos || []).map(n);
+      var van = -i0;
+      var acum = -i0, pr = null;
+      for (var i = 0; i < flujos.length; i++) {
+        van += flujos[i] / Math.pow(1 + tmar, i + 1);
+        acum += flujos[i];
+        if (pr === null && acum >= 0) pr = i + 1;
+      }
+      var tir = null;
+      if (flujos.length && flujos.some(function (f) { return f > 0; })) {
+        var lo = -0.99, hi = 10, f = function (t) {
+          return -i0 + flujos.reduce(function (s, v, k) { return s + v / Math.pow(1 + t, k + 1); }, 0);
+        };
+        if (f(lo) * f(hi) < 0) {
+          for (var it = 0; it < 120; it++) {
+            var mid = (lo + hi) / 2;
+            if (f(mid) * f(lo) <= 0) hi = mid; else lo = mid;
+          }
+          tir = r6((lo + hi) / 2);
+        }
+      }
+      return { van: r2(van), tir: tir, pr: pr, flujos: flujos };
+    }
+
+    function calcPhdTarifa(d) {
+      var S = n(d.S), ss = r2(S * n(d.ssPct) / 100), ocd = n(d.ocd), h = Math.max(n(d.h), 1);
+      var phd = r2((S + ss + ocd) / h);
+      var pht = r2((1 + n(d.delta)) * n(d.alfa) * phd);
+      var beneficio = r2(n(d.m) / 100 * pht);
+      var is_ = r2(beneficio * n(d.tis) / 100);
+      var sinIva = r2(pht + beneficio + is_);
+      return { ss: ss, costeDirecto: r2(S + ss + ocd), phd: phd, pht: pht,
+               beneficio: beneficio, is: is_, tarifaSinIva: sinIva,
+               tarifaConIva: r2(sinIva * (1 + n(d.iva) / 100)) };
+    }
+
+    function calcTae(d) {
+      var tin = n(d.tin) / 100, m = Math.max(parseInt(d.m, 10) || 1, 1);
+      return { im: r6(tin / m), tae: r6(Math.pow(1 + tin / m, m) - 1), capitalizacion: m };
+    }
+
+    function calcPrestamo(d) {
+      var c0 = n(d.c0), base = calcTae({ tin: d.tin, m: d.m });
+      var im = base.im, periods = Math.max(1, Math.round(n(d.anos) * base.capitalizacion));
+      var cuota = im === 0 ? r2(c0 / periods) : r2(c0 * im / (1 - Math.pow(1 + im, -periods)));
+      var R = c0, amortizacion = [{ periodo: 0, cuota: null, intereses: null, capital: null,
+                                    pendiente: r2(R), acumCapital: 0, acumIntereses: 0 }];
+      var acumCap = 0, acumInt = 0;
+      for (var k = 1; k <= periods; k++) {
+        var intereses = r2(R * im), capital = r2(cuota - intereses);
+        R = r2(R - capital); acumCap = r2(acumCap + capital); acumInt = r2(acumInt + intereses);
+        amortizacion.push({ periodo: k, cuota: cuota, intereses: intereses,
+                            capital: capital, pendiente: R, acumCapital: acumCap, acumIntereses: acumInt });
+      }
+      return { im: im, tae: base.tae, cuota: cuota, n: periods, amortizacion: amortizacion,
+               totalPagado: r2(cuota * periods), interesesTotales: r2(cuota * periods - c0) };
+    }
+
+    function calcPuntoEquilibrio(d) {
+      var cf = n(d.cf), p = n(d.p), cv = n(d.cv), bo = n(d.bo), mu = p - cv;
+      var alcanzable = mu > 0;
+      var pe = alcanzable ? r2(cf / mu) : null;
+      var peObj = alcanzable ? r2((cf + bo) / mu) : null;
+      return { margen: r2(mu), pe: pe, peObjetivo: peObj, noAlcanzable: !alcanzable,
+               ingresosPe: pe !== null ? r2(pe * p) : null,
+               ingresosPeObjetivo: peObj !== null ? r2(peObj * p) : null };
+    }
+
+    function calcAmfe(d) {
+      var s = Math.max(1, Math.min(10, n(d.s))), o = Math.max(1, Math.min(10, n(d.o))), det = Math.max(1, Math.min(10, n(d.d)));
+      return { s: s, o: o, d: det, npr: s * o * det,
+               critico: s * o * det >= 100 };
+    }
+
+    function calcSimulador(id) {
+      var d = appState.simState[id] || {};
+      if (id === 'van') {
+        var dd = Object.assign({}, d);
+        dd.flujos = [d.f1, d.f2, d.f3, d.f4].filter(function (v) { return v != null; });
+        return calcVanTirPr(dd);
+      }
+      if (id === 'phd') return calcPhdTarifa(d);
+      if (id === 'prestamo') return calcPrestamo(d);
+      if (id === 'tae') return calcTae(d);
+      if (id === 'pe') return calcPuntoEquilibrio(d);
+      if (id === 'amfe') return calcAmfe(d);
+      return {};
+    }
+
+    function tablaSimulador(id, res) {
+      if (id === 'van') return { headers: ['Concepto', 'Valor'],
+        rows: [['VAN (€)', res.van], ['TIR', res.tir === null ? '—' : (res.tir*100).toFixed(2)+' %'],
+               ['Periodo de retorno', res.pr === null ? '—' : 'Año '+res.pr]] };
+      if (id === 'phd') return { headers: ['Magnitud', 'Valor'],
+        rows: [['PHD (€/h)', res.phd], ['PHT (€/h)', res.pht], ['Tarifa sin IVA (€/h)', res.tarifaSinIva],
+               ['Tarifa con IVA (€/h)', res.tarifaConIva]] };
+      if (id === 'prestamo') return { headers: ['Concepto', 'Valor'],
+        rows: [['Cuota (€)', res.cuota], ['TAE', (res.tae*100).toFixed(2)+' %'],
+               ['Total pagado (€)', res.totalPagado], ['Intereses totales (€)', res.interesesTotales]] };
+      if (id === 'tae') return { headers: ['Concepto', 'Valor'],
+        rows: [['Tipo efectivo Im', (res.im*100).toFixed(4)+' %'], ['Capitalizaciones/año', res.capitalizacion],
+               ['TAE', (res.tae*100).toFixed(2)+' %']] };
+      if (id === 'pe') return { headers: ['Concepto', 'Valor'],
+        rows: [['Margen unitario (€)', res.margen], ['Punto de equilibrio (uds)', res.pe === null ? 'No alcanzable' : res.pe],
+               ['PE con beneficio (uds)', res.peObjetivo === null ? '—' : res.peObjetivo]] };
+      return { headers: ['Severidad', 'Ocurrencia', 'Detección', 'NPR'],
+               rows: [[res.s, res.o, res.d, res.npr]] };
+    }
+
+    function syncSimulatorToSlide(id) {
+      var res = calcSimulador(id);
+      var tabla = tablaSimulador(id, res);
+      var origen = 'simulador:' + id;
+      var idx = appState.slides.findIndex(function (s) { return s.origen === origen; });
+      var slide;
+      if (idx >= 0) {
+        slide = appState.slides[idx];
+        slide.table = tabla;
+        slide.callout = 'Resultado actualizado desde el Laboratorio interactivo.';
+      } else {
+        slide = createBlankSlide();
+        slide.origen = origen;
+        slide.layout = 'kpis';
+        slide.kicker = 'LABORATORIO INTERACTIVO';
+        slide.title = 'Resultados del simulador ' + id.toUpperCase();
+        slide.table = tabla;
+        slide.callout = 'Calculado con los valores actuales del laboratorio.';
+        var actual = activeIndex();
+        appState.slides.splice(actual + 1, 0, slide);
+      }
+      appState.activeSlideId = slide.id;
+      saveState();
+      return slide;
+    }
+
     function anadirImagen(dataUrl, nombre, vector, ancho, alto) {
       var item = { id: 'img-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6),
                    name: nombre || 'imagen', dataUrl: dataUrl, isVector: !!vector };
@@ -754,6 +894,73 @@
       saveState(); renderAll(); renderImagesPanel();
     }
 
+    var SIMULADORES = {
+      van: { label:'VAN / TIR / PR', campos:[['i0','Inversión inicial I₀ (€)',10100],['tmar','Tasa descuento TMAR (%)',10],
+              ['f1','Flujo año 1 (€)',3000],['f2','Flujo año 2 (€)',4000],['f3','Flujo año 3 (€)',5000],['f4','Flujo año 4 (€)',6000]] },
+      phd: { label:'Costes PHD / PHT', campos:[['S','Salario bruto (€)',30000],['ssPct','Seguridad social patronal (%)',23.6],
+              ['ocd','Otros costes directos (€)',1200],['h','Horas anuales',1800],['alfa','Factor α',1.2],['delta','Factor δ',0.15],
+              ['m','Margen (%)',12],['tis','Impuesto sociedades (%)',25],['iva','IVA (%)',21]] },
+      prestamo: { label:'Préstamo francés', campos:[['c0','Capital (€)',20000],['tin','TIN (%)',6],['m','Capitalizaciones/año',12],['anos','Plazo (años)',5]] },
+      tae: { label:'TAE', campos:[['tin','TIN (%)',6],['m','Capitalizaciones/año',12]] },
+      pe: { label:'Punto de equilibrio', campos:[['cf','Costes fijos (€)',12000],['p','Precio venta (€/ud)',25],['cv','Coste variable (€/ud)',10],['bo','Beneficio objetivo (€)',5000]] },
+      amfe: { label:'AMFE', campos:[['s','Severidad S (1-10)',8],['o','Ocurrencia O (1-10)',4],['d','Detección D (1-10)',5]] }
+    };
+    var SIM_ACTIVO = 'van';
+
+    function renderLabPanel() {
+      var el = document.getElementById('panel-lab');
+      if (!el) return;
+      el.innerHTML = '<h3 style="margin:0 0 6px">Laboratorio interactivo</h3>' +
+        '<p class="eyebrow">Los resultados se pueden pasar a una diapositiva del PPTX.</p>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0" id="sim-tabs">' +
+        Object.keys(SIMULADORES).map(function (id) {
+          return '<button type="button" class="' + (id === SIM_ACTIVO ? 'is-active' : '') +
+            '" onclick="SIM_ACTIVO=\'' + id + '\';renderLabPanel()">' + SIMULADORES[id].label + '</button>';
+        }).join('') + '</div><div id="sim-content"></div>';
+      renderSim(SIM_ACTIVO);
+    }
+
+    function renderSim(id) {
+      var cont = document.getElementById('sim-content');
+      if (!cont) return;
+      var cfg = SIMULADORES[id];
+      appState.simState[id] = appState.simState[id] || {};
+      cfg.campos.forEach(function (c) {
+        if (appState.simState[id][c[0]] == null) appState.simState[id][c[0]] = c[2];
+      });
+      saveState();
+      var campos = cfg.campos.map(function (c) {
+        var v = appState.simState[id][c[0]] != null ? appState.simState[id][c[0]] : c[2];
+        return '<div><label class="eyebrow">' + esc(c[1]) + '</label>' +
+          '<input type="number" step="any" value="' + esc(v) + '" style="width:100%;padding:6px;margin:3px 0 8px" ' +
+          'oninput="onSimInput(\'' + id + '\',\'' + c[0] + '\',this.value)" /></div>';
+      }).join('');
+      var res = calcSimulador(id);
+      var kpis = Object.keys(res).filter(function (k) { return typeof res[k] !== 'object'; })
+        .slice(0, 5).map(function (k) {
+          var val = res[k];
+          if (typeof val === 'number') val = Math.abs(val) < 2 && k === 'tae' ? (val*100).toFixed(2)+' %' : val;
+          return '<div style="flex:1 1 100px;border:1px solid #d8dde4;border-radius:7px;padding:7px">' +
+            '<div class="eyebrow">' + esc(k) + '</div><strong>' + esc(val) + '</strong></div>';
+        }).join('');
+      cont.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + campos + '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">' + kpis + '</div>' +
+        '<button type="button" onclick="sincronizarSim(\'' + id + '\')">Actualizar diapositiva con estos valores</button>';
+    }
+
+    function onSimInput(id, campo, valor) {
+      appState.simState[id] = appState.simState[id] || {};
+      appState.simState[id][campo] = Number(valor);
+      saveState();
+      renderSim(id);
+    }
+
+    function sincronizarSim(id) {
+      syncSimulatorToSlide(id);
+      renderAll();
+      showStatus('Resultados del simulador ' + SIMULADORES[id].label + ' trasladados a una diapositiva.');
+    }
+
     function renderThemePanel() {
       var el = document.getElementById('panel-theme');
       if (!el) return;
@@ -804,6 +1011,7 @@
       renderNotesPanel();
       renderDiagramsPanel();
       renderImagesPanel();
+      renderLabPanel();
       renderThemePanel();
       renderAll();
     });
