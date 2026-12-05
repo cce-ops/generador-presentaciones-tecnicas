@@ -54,4 +54,58 @@ export function zipEntryNames(bytes) {
   return out;
 }
 
+export function zipEntryText(bytes, name) {
+  for (let i = 0; i + 30 <= bytes.length; i++) {
+    if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x03 && bytes[i + 3] === 0x04) {
+      const len = bytes[i + 26] | (bytes[i + 27] << 8);
+      const n = new TextDecoder().decode(bytes.slice(i + 30, i + 30 + len));
+      if (n === name) {
+        const extra = bytes[i + 28] | (bytes[i + 29] << 8);
+        const start = i + 30 + len + extra;
+        return new TextDecoder().decode(bytes.slice(start, start + (bytes.length - start)));
+      }
+    }
+  }
+  return '';
+}
+
+function fakeEl(id) {
+  return {
+    id, innerHTML: '', textContent: '', value: '', style: {}, dataset: {},
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    addEventListener() {}, appendChild() {}, removeChild() {}, click() {},
+    querySelectorAll() { return []; }, focus() {},
+  };
+}
+
+export function loadUI(storage = null) {
+  const html = fs.readFileSync(INDEX, 'utf8');
+  const ids = ['core-logic', 'pptx-engine', 'ui-logic'];
+  const code = ids.map((id) => {
+    const m = html.match(new RegExp('<script id="' + id + '">([\\s\\S]*?)<\\/script>'));
+    return m ? m[1] : '';
+  }).join('\n');
+  const elements = new Map();
+  const doc = {
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, fakeEl(id));
+      return elements.get(id);
+    },
+    querySelectorAll() { return []; },
+    createElement() { return fakeEl('nuevo'); },
+    addEventListener() {},
+    body: fakeEl('body'),
+  };
+  const ctx = {
+    console, localStorage: storage || storageStub(new Map()), window: { setTimeout() { return 0; }, clearTimeout() {} },
+    document: doc, Math, JSON, Date, Number, String, Array, Object,
+    TextEncoder, TextDecoder, atob, Uint8Array, Blob: class {}, URL: { createObjectURL() { return ''; }, revokeObjectURL() {} },
+    Image: class {}, setTimeout() { return 0; }, clearTimeout() {}, Promise,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx, { filename: 'ui' });
+  ctx.initApp();
+  return ctx;
+}
+
 export { INDEX };

@@ -42,6 +42,10 @@
       <h1>Generador de Presentaciones Técnicas</h1>
       <p>Apuntes, simuladores e imágenes → diapositivas → archivo .pptx editable, sin servidor.</p>
     </div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <input id="deck-title" value="Proyectos de Ingeniería: Diseño, Gestión y Viabilidad" style="padding:5px;min-width:260px" />
+      <input id="deck-filename" value="presentacion-tecnica" style="padding:5px;min-width:260px" />
+    </div>
     <button type="button" id="btn-download">Descargar .pptx</button>
   </header>
 
@@ -258,7 +262,7 @@
     function buildDiagramSvg(kind, params) {
       var o = params || {};
       var head = '<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="620" viewBox="0 0 1040 620" font-family="Calibri,Arial,sans-serif"><rect width="1040" height="620" fill="#ffffff"/>';
-      var c = '<rect x="40" y="40" width="960" height="70" rx="8" fill="#0B2545"/><text x="60" y="84" font-size="26" fill="#ffffff">';
+      var c = '<rect x="40" y="40" width="960" height="70" rx="8" fill="#0B2545"><text x="60" y="84" font-size="26" fill="#ffffff">';
       var box = function (x, y, w, h, txt, fill, ink) {
         return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="'+(fill||'#F4F4F4')+'" stroke="#B8C4D4"/>'+
           '<text x="'+(x+10)+'" y="'+(y+h/2+5)+'" font-size="14" fill="'+(ink||'#161616')+'">'+escXml(txt)+'</text>';
@@ -310,6 +314,16 @@
       };
     }
 
+    function setDeckTitle(titulo) {
+      var t = String(titulo || '').trim() || 'Presentación técnica';
+      appState.deckTitle = t;
+      var ascii = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/ñ/gi, 'n').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      appState.filename = ascii.slice(0, 48);
+      saveState();
+      return t;
+    }
+
     function r2(x) { return Math.round((Number(x) || 0) * 100) / 100; }
     function r6(x) { return Math.round((Number(x) || 0) * 1e6) / 1e6; }
     function n(v) { var x = Number(v); return isFinite(x) ? x : 0; }
@@ -336,7 +350,8 @@
           tir = r6((lo + hi) / 2);
         }
       }
-      return { van: r2(van), tir: tir, pr: pr, flujos: flujos };
+      return { van: r2(van), tir: tir, pr: pr, flujos: flujos,
+               aviso: tir === null ? 'TIR no calculable con estos flujos: añade al menos un flujo positivo.' : '' };
     }
 
     function calcPhdTarifa(d) {
@@ -380,7 +395,8 @@
       var peObj = alcanzable ? r2((cf + bo) / mu) : null;
       return { margen: r2(mu), pe: pe, peObjetivo: peObj, noAlcanzable: !alcanzable,
                ingresosPe: pe !== null ? r2(pe * p) : null,
-               ingresosPeObjetivo: peObj !== null ? r2(peObj * p) : null };
+               ingresosPeObjetivo: peObj !== null ? r2(peObj * p) : null,
+               aviso: alcanzable ? '' : 'Margen unitario ≤ 0: punto de equilibrio no alcanzable.' };
     }
 
     function calcAmfe(d) {
@@ -568,8 +584,6 @@
     function svgToPngDataUri(svgStr, width, height) {
       return new Promise(function (resolve, reject) {
         try {
-          var blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-          var url = URL.createObjectURL(blob);
           var img = new Image();
           img.onload = function () {
             var canvas = document.createElement('canvas');
@@ -577,11 +591,10 @@
             var ctx = canvas.getContext('2d');
             ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            URL.revokeObjectURL(url);
             resolve(canvas.toDataURL('image/png'));
           };
-          img.onerror = function (err) { URL.revokeObjectURL(url); reject(err); };
-          img.src = url;
+          img.onerror = function () { reject(new Error('No se pudo rasterizar el SVG')); };
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
         } catch (e) { reject(e); }
       });
     }
@@ -732,8 +745,11 @@
             { x:5.05, y:1.35, w:4.4, h:3.2, headerFill:colors.accent, headerColor:colors.accentInk,
               rowFill:colors.card, rowColor:colors.ink });
         }
-        (s.images || []).forEach(function (img, j) {
-          sl.addImage({ data:img.dataUrl, x:5.05, y:(s.table ? 4.65 : 1.35) + j*0.6, w:4.4, h:0.55 });
+        (s.images || []).forEach(function (img) {
+          var h = Math.min(Number(img.h) || 2.2, 3.4);
+          var y = Math.min(Math.max(Number(img.y) || 1.35, 1.2), 5.625 - h - 0.1);
+          sl.addImage({ data:img.pngDataUrl || img.dataUrl,
+                        x:Number(img.x) || 5.05, y:y, w:Number(img.w) || 4.4, h:h });
         });
         if (s.callout) sl.addShape('rect', { x:0.55, y:4.95, w:8.9, h:0.42, fill:{ color:colors.card } });
         if (s.callout) sl.addText(s.callout, { x:0.75, y:5.0, w:8.5, h:0.32, fontSize:11, color:colors.ink });
@@ -746,9 +762,20 @@
 
     async function downloadPptx() {
       try {
+        for (var si = 0; si < appState.slides.length; si++) {
+          var imgs = appState.slides[si].images || [];
+          for (var ii = 0; ii < imgs.length; ii++) {
+            var src = String(imgs[ii].dataUrl || '');
+            if (src.indexOf('data:image/svg+xml') === 0 && !imgs[ii].pngDataUrl) {
+              try {
+                imgs[ii].pngDataUrl = await svgToPngDataUri(decodeURIComponent(src.split(',')[1] || ''), 1040, 620);
+              } catch (e) { /* se mantiene el SVG original */ }
+            }
+          }
+        }
         var pptx = buildDeck();
         var fileName = String(appState.filename || 'presentacion-tecnica')
-          .replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]+/g, '_').slice(0, 48) + '.pptx';
+          .replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 48) + '.pptx';
         var res = pptx.writeFile({ fileName: fileName });
         if (typeof showStatus === 'function') showStatus('Archivo ' + res.fileName + ' generado (' + Math.round(res.byteSize/1024) + ' KB).');
       } catch (e) {
@@ -805,7 +832,37 @@
         String(appState.slides.length).padStart(2, '0') + ' · VISTA PREVIA EN VIVO (16:9)';
     }
 
-    function renderAll() { renderSequence(); renderPreview(); }
+    function renderAll() { renderSequence(); renderPreview(); renderSlidePanel(); }
+
+    function setSlideField(campo, valor) {
+      var s = appState.slides.find(function (x) { return x.id === appState.activeSlideId; });
+      if (!s) return;
+      if (campo === 'incluida') s.included = valor === true || valor === 'true';
+      else if (campo === 'bullets') s.bullets = String(valor || '').split(/\r?\n/).map(function (b) { return b.trim(); }).filter(Boolean);
+      else s[campo] = valor;
+      saveState(); renderAll();
+    }
+
+    function renderSlidePanel() {
+      var el = document.getElementById('panel-slide');
+      if (!el) return;
+      var s = appState.slides.find(function (x) { return x.id === appState.activeSlideId; }) || appState.slides[0];
+      if (!s) return;
+      var campo = function (label, key, valor, area) {
+        return '<label class="eyebrow">' + label + '</label>' +
+          (area ? '<textarea rows="3" style="width:100%;margin:3px 0 8px" oninput="setSlideField(\'' + key + '\',this.value)">' + esc(valor) + '</textarea>'
+                : '<input value="' + esc(valor) + '" style="width:100%;padding:6px;margin:3px 0 8px" oninput="setSlideField(\'' + key + '\',this.value)" />');
+      };
+      el.innerHTML = '<h3 style="margin:0 0 6px">Diapositiva activa</h3>' +
+        campo('Kicker', 'kicker', s.kicker || '') +
+        campo('Título', 'title', s.title || '') +
+        campo('Subtítulo', 'subtitle', s.subtitle || '') +
+        campo('Viñetas (una por línea)', 'bullets', (s.bullets || []).join('\n'), true) +
+        campo('Nota para el profesorado', 'note', s.note || '', true) +
+        campo('Llamada de atención', 'callout', s.callout || '') +
+        '<label style="display:flex;gap:8px;align-items:center;margin:6px 0">' +
+        '<input type="checkbox" ' + (s.included ? 'checked' : '') + ' onchange="setSlideField(\'incluida\',this.checked)" /> Incluida en la exportación</label>';
+    }
 
     function renderNotesPanel() {
       var el = document.getElementById('panel-notes');
@@ -935,24 +992,43 @@
           '<input type="number" step="any" value="' + esc(v) + '" style="width:100%;padding:6px;margin:3px 0 8px" ' +
           'oninput="onSimInput(\'' + id + '\',\'' + c[0] + '\',this.value)" /></div>';
       }).join('');
+      cont.innerHTML = '<div id="sim-campos" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + campos + '</div>' +
+        '<div id="sim-kpis"></div>' +
+        '<button type="button" onclick="sincronizarSim(\'' + id + '\')">Actualizar diapositiva con estos valores</button>';
+      renderSimKpis(id);
+    }
+
+    function tablaAmortizacionHtml(res) {
+      return '<table style="width:100%;font-size:11px;border-collapse:collapse;margin-top:8px">' +
+        '<thead><tr><th>Periodo</th><th>Cuota</th><th>Intereses</th><th>Capital</th><th>Pendiente</th></tr></thead><tbody>' +
+        (res.amortizacion || []).map(function (r) {
+          return '<tr><td>' + r.periodo + '</td><td>' + (r.cuota == null ? '—' : r.cuota) +
+            '</td><td>' + (r.intereses == null ? '—' : r.intereses) + '</td><td>' +
+            (r.capital == null ? '—' : r.capital) + '</td><td>' + r.pendiente + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+
+    function renderSimKpis(id) {
+      var cont = document.getElementById('sim-kpis');
+      if (!cont) return;
       var res = calcSimulador(id);
-      var kpis = Object.keys(res).filter(function (k) { return typeof res[k] !== 'object'; })
+      var kpis = Object.keys(res).filter(function (k) { return typeof res[k] !== 'object' && k !== 'aviso'; })
         .slice(0, 5).map(function (k) {
           var val = res[k];
-          if (typeof val === 'number') val = Math.abs(val) < 2 && k === 'tae' ? (val*100).toFixed(2)+' %' : val;
+          if (k === 'tae' || k === 'im') val = (val * 100).toFixed(4) + ' %';
           return '<div style="flex:1 1 100px;border:1px solid #d8dde4;border-radius:7px;padding:7px">' +
             '<div class="eyebrow">' + esc(k) + '</div><strong>' + esc(val) + '</strong></div>';
         }).join('');
-      cont.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + campos + '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">' + kpis + '</div>' +
-        '<button type="button" onclick="sincronizarSim(\'' + id + '\')">Actualizar diapositiva con estos valores</button>';
+      var aviso = res.aviso ? '<div style="background:#fff4d6;padding:8px;border-radius:6px;margin:8px 0">' + esc(res.aviso) + '</div>' : '';
+      var extra = id === 'prestamo' ? tablaAmortizacionHtml(res) : '';
+      cont.innerHTML = aviso + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' + kpis + '</div>' + extra;
     }
 
     function onSimInput(id, campo, valor) {
       appState.simState[id] = appState.simState[id] || {};
       appState.simState[id][campo] = Number(valor);
       saveState();
-      renderSim(id);
+      renderSimKpis(id);
     }
 
     function sincronizarSim(id) {
@@ -1002,11 +1078,19 @@
 
     document.addEventListener('DOMContentLoaded', function () {
       initApp();
+      document.getElementById('deck-title').value = appState.deckTitle;
+      document.getElementById('deck-filename').value = appState.filename;
       Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
         b.addEventListener('click', function () { switchTab(b.dataset.tab); });
       });
       document.getElementById('btn-download').addEventListener('click', function () {
         downloadPptx();
+      });
+      document.getElementById('deck-title').addEventListener('input', function () {
+        setDeckTitle(this.value); renderAll();
+      });
+      document.getElementById('deck-filename').addEventListener('input', function () {
+        appState.filename = this.value; saveState();
       });
       renderNotesPanel();
       renderDiagramsPanel();
