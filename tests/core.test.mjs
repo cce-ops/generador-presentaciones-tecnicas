@@ -30,6 +30,20 @@ test('initApp tolera JSON corrupto y versión antigua', () => {
   assert.ok(ctx.appState.slides.length > 0);
 });
 
+test('pptxColors aplica acento claro sobre tema claro y oscuro sobre tema oscuro', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  ctx.selectTheme('tecnico-claro');
+  ctx.selectAccent('azul');
+  assert.deepEqual({ ...ctx.pptxColors() }, {
+    bg: 'FFFFFF', card: 'F4F4F4', ink: '161616', muted: '525252',
+    border: 'D8D8D8', accent: '0F62FE', accentInk: 'FFFFFF'
+  });
+  ctx.selectTheme('pizarra-ejecutiva');
+  assert.equal(ctx.pptxColors().accent, '6EA6FF');
+  assert.equal(ctx.pptxColors().accentInk, '0F1722');
+});
+
 test('duplicateSlide inserta copia después de la activa', () => {
   const ctx = loadCore();
   ctx.initApp();

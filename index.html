@@ -217,6 +217,30 @@
       saveState();
       return true;
     }
+
+    function selectTheme(id) {
+      if (SLIDE_THEMES.some(function (t) { return t.id === id; })) {
+        appState.themeId = id;
+        saveState();
+      }
+    }
+
+    function selectAccent(id) {
+      if (ACCENT_PALETTES.some(function (a) { return a.id === id; })) {
+        appState.accentId = id;
+        saveState();
+      }
+    }
+
+    function pptxColors() {
+      var tema = SLIDE_THEMES.find(function (t) { return t.id === appState.themeId; }) || SLIDE_THEMES[0];
+      var acento = ACCENT_PALETTES.find(function (a) { return a.id === appState.accentId; }) || ACCENT_PALETTES[0];
+      return {
+        bg: tema.bg, card: tema.card, ink: tema.ink, muted: tema.muted, border: tema.border,
+        accent: tema.dark ? acento.hexDark : acento.hexLight,
+        accentInk: tema.dark ? acento.inkOnDark : acento.inkOnLight
+      };
+    }
   </script>
 
   <script id="ui-logic">
@@ -268,6 +292,29 @@
 
     function renderAll() { renderSequence(); renderPreview(); }
 
+    function renderThemePanel() {
+      var el = document.getElementById('panel-theme');
+      if (!el) return;
+      el.innerHTML = '<h3 style="margin:0 0 4px">Personalización visual del .pptx</h3>' +
+        '<p class="eyebrow">Estos ajustes actualizan la vista previa 16:9 y el archivo exportado.</p>' +
+        SLIDE_THEMES.map(function (t) {
+          return '<button type="button" class="theme-row" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:6px 0;padding:9px;' +
+            (t.id === appState.themeId ? 'border:2px solid var(--accent)' : '') + '" onclick="selectTheme(\'' + t.id + '\');renderAll();renderThemePanel()">' +
+            '<span style="width:36px;height:26px;border:1px solid #ccc;background:#' + t.bg + ';border-radius:4px;display:inline-block;position:relative">' +
+            '<span style="position:absolute;left:4px;right:4px;top:8px;height:8px;background:#' + t.card + '"></span></span>' +
+            '<span><strong>' + esc(t.name) + '</strong><br><small class="eyebrow">' + esc(t.sub) + '</small></span></button>';
+        }).join('') +
+        '<h3 style="margin:14px 0 6px">Color de acento principal</h3><div style="display:flex;flex-wrap:wrap;gap:6px">' +
+        ACCENT_PALETTES.map(function (a) {
+          var dark = (SLIDE_THEMES.find(function (t) { return t.id === appState.themeId; }) || {}).dark;
+          var hex = dark ? a.hexDark : a.hexLight;
+          return '<button type="button" style="text-align:center;' + (a.id === appState.accentId ? 'border:2px solid #161616' : '') +
+            '" onclick="selectAccent(\'' + a.id + '\');renderAll();renderThemePanel()">' +
+            '<span style="display:block;width:22px;height:22px;margin:0 auto 4px;background:#' + hex + ';border-radius:5px"></span>' +
+            '<small>' + esc(a.label) + '</small></button>';
+        }).join('') + '</div>';
+    }
+
     function moveSlideSelection(dir) {
       var j = activeIndex() + dir;
       if (j < 0 || j >= appState.slides.length) return;
@@ -292,6 +339,7 @@
       document.getElementById('btn-download').addEventListener('click', function () {
         showStatus('La exportación .pptx se activará en el siguiente paso de la implementación.', 'error');
       });
+      renderThemePanel();
       renderAll();
     });
   </script>
