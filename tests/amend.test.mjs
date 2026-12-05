@@ -89,6 +89,25 @@ test('una tabla en la coordenada 0 se exporta en 0 y no en el valor por defecto'
   assert.match(xml, /cx="731520" cy="365760"/);
 });
 
+test('la numeración aparece en la esquina inferior izquierda de cada diapositiva', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const xml = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide2.xml');
+  assert.match(xml, /2 \/ 4/);
+  assert.match(xml, /x="292608" y="4919472"/);
+});
+
+test('la numeración se adapta a todos los temas y acentos', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const temas = ctx.SLIDE_THEMES.map(t => t.id);
+  const acentos = ctx.ACCENT_PALETTES.map(a => a.id);
+  temas.forEach(t => acentos.forEach(a => {
+    ctx.selectTheme(t); ctx.selectAccent(a);
+    assert.match(zipEntryText(ctx.exportPptx(), 'ppt/slides/slide1.xml'), /1 \/ 4/);
+  }));
+});
+
 test('el exportador incluye los contenidos de la plantilla por defecto', () => {
   const ctx = loadCore();
   ctx.initApp();

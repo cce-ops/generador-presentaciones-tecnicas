@@ -36,6 +36,7 @@
     #slide-canvas table th, #slide-canvas table td { line-height:1.35; }
     .canvas-text { outline:1px dashed transparent; cursor:text; min-height:1em; }
     .canvas-text:hover, .canvas-text:focus { outline:1px dashed #0F62FE; }
+    .canvas-pagenum { position:absolute; left:2.4%; bottom:2.4%; font-size:11px; font-weight:700; letter-spacing:.04em; opacity:.85; }
     .canvas-obj { position:absolute; border:1px solid transparent; cursor:move; }
     .canvas-obj:hover, .canvas-obj:focus-within { border-color:#0F62FE; background:rgba(15,98,254,.04); }
     .obj-del { position:absolute; top:-8px; right:-8px; width:20px; height:20px; padding:0; border-radius:50%; background:#b00020; color:#fff; font-size:11px; line-height:1; }
@@ -886,7 +887,7 @@
       var k = Number(appState.bodyScale) || 1;
       var pptx = new PptxGenJS();
       pptx.title = appState.deckTitle;
-      appState.slides.forEach(function (s) {
+      appState.slides.forEach(function (s, idx) {
         if (!s.included) return;
         var sl = pptx.addSlide();
         sl.background = { color: colors.bg };
@@ -936,7 +937,9 @@
           sl.addShape('rect', { x:0.6, y:4.98, w:8.8, h:0.4, fill:{ color:colors.card } });
           sl.addText(s.callout, { x:0.78, y:5.03, w:8.45, h:0.3, fontSize:12, color:colors.ink });
         }
-        sl.addText(appState.deckTitle, { x:0.6, y:5.4, w:7.2, h:0.2, fontSize:8, color:colors.muted });
+        sl.addText(String(idx + 1) + ' / ' + appState.slides.length,
+          { x:0.32, y:5.38, w:0.9, h:0.2, fontSize:9, bold:true, color:colors.muted });
+        sl.addText(appState.deckTitle, { x:1.3, y:5.4, w:7.0, h:0.2, fontSize:8, color:colors.muted });
       });
       return pptx;
     }
@@ -1046,6 +1049,8 @@
           '<img src="' + esc(im.dataUrl) + '" style="width:100%;height:calc(100% - 14px);object-fit:contain" />' + controlesObjeto() + '</div>';
       });
       if (s.callout) html += txt('callout', s.callout, 'div', 'margin-top:auto;padding:8px 10px;background:#' + tema.card + ';font-size:calc(clamp(12px,1.3vw,16px) * ' + k + ')');
+      html += '<div class="canvas-pagenum" style="color:' + tema.muted + '">' +
+        (activeIndex() + 1) + ' / ' + appState.slides.length + '</div>';
       canvas.innerHTML = html;
       enlazarCanvas(canvas);
       if (label) label.textContent = 'DIAPOSITIVA ' + String(activeIndex() + 1).padStart(2, '0') + ' DE ' +
