@@ -654,6 +654,17 @@
       return true;
     }
 
+    function setCanvasCell(tablaId, fila, col, valor) {
+      var s = appState.slides.find(function (x) { return x.id === appState.activeSlideId; });
+      if (!s) return false;
+      var t = tablasDe(s).find(function (x) { return x.id === tablaId; });
+      if (!t || !t.rows || !t.rows[fila] || t.rows[fila][col] === undefined) return false;
+      t.rows[fila][col] = String(valor == null ? '' : valor);
+      saveState();
+      if (typeof renderAll === 'function') renderAll();
+      return true;
+    }
+
     function addExampleSvg(kind) {
       var svg = buildDiagramSvg(kind);
       return anadirImagen(svgToDataUri(svg), 'ejemplo-' + kind + '.svg', true);
@@ -1038,9 +1049,9 @@
         if (!t.rows) return;
         html += '<div class="canvas-obj" data-elem="tabla" data-id="' + t.id + '" style="left:' + ((t.x != null ? t.x : 0.6)/10*100) + '%;top:' + ((t.y != null ? t.y : 2.0)/5.625*100) + '%;width:' + ((t.w != null ? t.w : 8.8)/10*100) + '%;height:' + ((t.h != null ? t.h : 2.4)/5.625*100) + '%">' +
           '<table style="width:100%;height:100%;font-size:calc(clamp(12px,1.3vw,16px) * ' + k + ');border-collapse:collapse"><thead><tr>' +
-          (t.headers||[]).map(function (h) { return '<th style="background:#' + accent + ';color:#' + tema.bg + ';padding:6px 8px;text-align:left">' + esc(h) + '</th>'; }).join('') +
-          '</tr></thead><tbody>' + t.rows.map(function (r) {
-            return '<tr>' + r.map(function (c) { return '<td style="border:1px solid ' + tema.border + ';padding:5px 8px;color:#' + tema.ink + ';vertical-align:top">' + esc(c) + '</td>'; }).join('') + '</tr>';
+          (t.headers||[]).map(function (h, ci) { return '<th data-campo="tabla_celda" data-tabla-id="' + t.id + '" data-fila="0" data-columna="' + ci + '" contenteditable="true" style="background:#' + accent + ';color:#' + tema.bg + ';padding:6px 8px;text-align:left" onblur="setCanvasCell(\'' + t.id + '\',0,' + ci + ',this.innerText)">' + esc(h) + '</th>'; }).join('') +
+          '</tr></thead><tbody>' + t.rows.map(function (r, fr) {
+             return '<tr>' + r.map(function (c, cc) { return '<td data-campo="tabla_celda" data-tabla-id="' + t.id + '" data-fila="' + (fr+1) + '" data-columna="' + cc + '" contenteditable="true" style="border:1px solid ' + tema.border + ';padding:5px 8px;color:#' + tema.ink + ';vertical-align:top" onblur="setCanvasCell(\'' + t.id + '\',' + (fr+1) + ',' + cc + ',this.innerText)">' + esc(c) + '</td>'; }).join('') + '</tr>';
           }).join('') + '</tbody></table>' + controlesObjeto() + '</div>';
       });
       (s.images || []).forEach(function (im) {

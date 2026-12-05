@@ -143,3 +143,20 @@ test('el exportador incluye los contenidos de la plantilla por defecto', () => {
   const s2 = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide2.xml');
   assert.match(s2, /Biocapacidad per c[pá]pita/);
 });
+
+test('setCanvasCell edita una celda de tabla en el modelo', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const tabla = ctx.anadirTabla();
+  ctx.setCanvasCell(tabla.id, 0, 0, 'Valor cambiado');
+  assert.equal(tabla.rows[0][0], 'Valor cambiado');
+});
+
+test('el exportador refleja el texto editado de una celda de tabla', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const tabla = ctx.anadirTabla();
+  ctx.setCanvasCell(tabla.id, 0, 0, 'Nuevo encabezado');
+  const xml = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide1.xml');
+  assert.match(xml, /Nuevo encabezado/);
+});
