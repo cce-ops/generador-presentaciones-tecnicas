@@ -94,7 +94,34 @@ test('la numeración aparece en la esquina inferior izquierda de cada diapositiv
   ctx.initApp();
   const xml = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide2.xml');
   assert.match(xml, /2 \/ 4/);
-  assert.match(xml, /x="292608" y="4919472"/);
+  assert.match(xml, /x="8028432" y="4919472"/);
+});
+
+test('la numeración va en la esquina inferior derecha', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const xml = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide2.xml');
+  assert.match(xml, /2 \/ 4/);
+  assert.match(xml, /x="8028432" y="4919472"/);
+});
+
+test('numerar títulos añade el índice al inicio de cada título', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  ctx.setNumberTitles(true);
+  assert.match(zipEntryText(ctx.exportPptx(), 'ppt/slides/slide1.xml'), /1\. Responsabilidad Ingenieril/);
+  assert.match(zipEntryText(ctx.exportPptx(), 'ppt/slides/slide2.xml'), /2\. Biocapacidad y deuda/);
+  ctx.setNumberTitles(false);
+  assert.doesNotMatch(zipEntryText(ctx.exportPptx(), 'ppt/slides/slide1.xml'), /1\. Responsabilidad/);
+});
+
+test('el lienzo muestra el número de título sin incluirlo en el texto editable', () => {
+  const ctx = loadUI();
+  ctx.setNumberTitles(true);
+  ctx.renderPreview();
+  const html = ctx.document.getElementById('slide-canvas').innerHTML;
+  assert.match(html, /canvas-titlenum/);
+  assert.match(html, /data-campo="title"/);
 });
 
 test('la numeración se adapta a todos los temas y acentos', () => {
