@@ -27,7 +27,13 @@
     .thumb .num { font-size:10px; color:var(--muted); font-weight:700; }
     .thumb .ttl { font-size:12px; font-weight:700; margin-top:5px; line-height:1.25; }
     .thumb .tag { font-size:9px; color:var(--muted); margin-top:5px; }
-    #slide-canvas { width:100%; aspect-ratio:16/9; border:1px solid var(--border); border-radius:8px; padding:4%; background:#fff; overflow:hidden; position:relative; }
+    #slide-canvas { width:100%; aspect-ratio:16/9; border:1px solid var(--border); border-radius:8px; padding:5.2% 5.6% 4.6%; background:#fff; overflow:hidden; position:relative; display:flex; flex-direction:column; gap:3.2%; }
+    .canvas-head { display:flex; flex-direction:column; gap:7px; flex:0 0 auto; }
+    .canvas-body { flex:1 1 auto; display:flex; gap:5%; align-items:flex-start; min-height:0; }
+    .canvas-col { flex:1 1 0; display:flex; flex-direction:column; gap:8px; min-width:0; }
+    .canvas-list { margin:0; padding-left:22px; line-height:1.5; }
+    .canvas-list li { margin-bottom:7px; }
+    #slide-canvas table th, #slide-canvas table td { line-height:1.35; }
     .canvas-text { outline:1px dashed transparent; cursor:text; min-height:1em; }
     .canvas-text:hover, .canvas-text:focus { outline:1px dashed #0F62FE; }
     .canvas-obj { position:absolute; border:1px solid transparent; cursor:move; }
@@ -91,6 +97,11 @@
         <div class="preview-head">
           <span class="eyebrow" id="slide-label"></span>
           <div class="seq-actions">
+            <label class="eyebrow" style="display:flex;align-items:center;gap:4px">Texto
+              <select id="body-scale" onchange="setBodyScale(this.value);renderAll()" style="padding:3px">
+                <option value="1">100 %</option><option value="1.15">115 %</option>
+                <option value="1.3">130 %</option><option value="1.5">150 %</option>
+              </select></label>
             <button type="button" onclick="anadirTabla();renderAll()">+ Tabla</button>
             <button type="button" onclick="restaurarPlantilla();renderAll()">Restaurar plantilla</button>
             <button type="button" onclick="moveSlideSelection(-1)">← Anterior</button>
@@ -127,7 +138,7 @@
       slides: [], activeSlideId: null, themeId: 'tecnico-claro', accentId: 'azul',
       deckTitle: 'Proyectos de Ingeniería: Diseño, Gestión y Viabilidad',
       deckMeta: { footer: 'Proyectos de Ingeniería · Visión Integral del Proyecto' },
-      images: [], simState: {}, filename: 'presentacion-tecnica'
+      images: [], simState: {}, filename: 'presentacion-tecnica', bodyScale: 1
     };
 
     function uid() {
@@ -159,7 +170,7 @@
         ['1,5 hag/hab', 'Biocapacidad per cápita', '12 000 M hectáreas globales productivas repartidas entre 8 000 M de personas.'],
         ['2,6 hag/hab', 'Huella ecológica media', 'La huella de carbono representa ~60% del total; supera biocapacidad desde 1970.'],
         ['1,7 planetas', 'Déficit de sostenibilidad', 'Relación 2,6 / 1,5: consumimos recursos por encima de la regeneración de la Tierra.']
-      ], x: 0.55, y: 1.6, w: 8.9, h: 3.1 }];
+      ], x: 0.6, y: 2.0, w: 8.8, h: 2.9 }];
       s2.note = 'Casos reales de impacto ingenieril: Rana Plaza (>1000 muertes), gestión informal de residuos y efecto isla de calor (hasta 10 °C menos en calles arboladas).';
 
       var s3 = createBlankSlide();
@@ -184,7 +195,7 @@
         ['1–2', 'Componentes', 'Selección de materiales de bajo impacto y reducción de masa/volumen.'],
         ['3–4', 'Producción y logística', 'Optimización de procesos productivos limpios y de la distribución.'],
         ['5', 'Fase de uso', 'Reducción del consumo energético, consumibles y mantenimiento en operación.']
-      ], x: 0.55, y: 1.6, w: 8.9, h: 3.1 }];
+      ], x: 0.6, y: 2.0, w: 8.8, h: 2.9 }];
       s4.note = 'El ecodiseño combina cumplimiento normativo ambiental con reducción de costes de ciclo de vida y ventaja competitiva.';
       return [s1, s2, s3, s4];
     }
@@ -196,7 +207,7 @@
         themeId: 'ecodiseno-canopy', accentId: 'verde',
         deckTitle: 'Responsabilidad Ingenieril, Economía Circular y Ecodiseño',
         deckMeta: { footer: 'Diseño Sostenible · Economía Circular · Rueda LiDS' },
-        images: [], simState: {}, filename: 'responsabilidad-ingenieril-ecodiseno'
+        images: [], simState: {}, filename: 'responsabilidad-ingenieril-ecodiseno', bodyScale: 1
       };
     }
 
@@ -222,6 +233,7 @@
       }
       if (!appState.images || !Array.isArray(appState.images)) appState.images = [];
       if (!appState.simState || typeof appState.simState !== 'object') appState.simState = {};
+      if (!appState.bodyScale) appState.bodyScale = 1;
       return appState;
     }
 
@@ -373,6 +385,13 @@
       saveState();
       if (typeof renderAll === 'function') renderAll();
       return appState.slides;
+    }
+
+    function setBodyScale(valor) {
+      var v = Number(valor);
+      appState.bodyScale = isFinite(v) && v >= 0.8 && v <= 1.8 ? v : 1;
+      saveState();
+      return appState.bodyScale;
     }
 
     function setDeckTitle(titulo) {
@@ -575,7 +594,7 @@
       var s = appState.slides.find(function (x) { return x.id === appState.activeSlideId; });
       if (!s) return null;
       var tabla = { id: 'tab-' + Date.now().toString(36), headers: ['Concepto', 'Valor'],
-                    rows: [['Nueva fila', '—']], x: 0.55, y: 1.6, w: 8.9, h: 2.2 };
+                    rows: [['Nueva fila', '—']], x: 0.6, y: 2.0, w: 8.8, h: 2.4 };
       s.tables = s.tables || [];
       s.tables.push(tabla);
       saveState();
@@ -805,7 +824,7 @@
             var cells = r.map(function (c) {
               var fill = rIdx === 0 ? headFill : rowFill, ink = rIdx === 0 ? headInk : rowInk;
               var bold = rIdx === 0 ? ' b="1"' : '';
-              return '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="es-ES" sz="1000"'+bold+'><a:solidFill><a:srgbClr val="'+ink+'"/></a:solidFill><a:latin typeface="Calibri"/></a:rPr><a:t>'+escXml(c)+'</a:t></a:r></a:p></a:txBody><a:tcPr><a:solidFill><a:srgbClr val="'+fill+'"/></a:solidFill></a:tcPr></a:tc>';
+              return '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="es-ES" sz="' + (to.fontSize ? Math.round(to.fontSize * 100) : 1200) + '"'+bold+'><a:solidFill><a:srgbClr val="'+ink+'"/></a:solidFill><a:latin typeface="Calibri"/></a:rPr><a:t>'+escXml(c)+'</a:t></a:r></a:p></a:txBody><a:tcPr><a:solidFill><a:srgbClr val="'+fill+'"/></a:solidFill></a:tcPr></a:tc>';
             }).join('');
             return '<a:tr h="'+rowH+'">'+cells+'</a:tr>';
           }).join('');
@@ -864,47 +883,60 @@
 
     function buildDeck() {
       var colors = pptxColors();
+      var k = Number(appState.bodyScale) || 1;
       var pptx = new PptxGenJS();
       pptx.title = appState.deckTitle;
-      appState.slides.forEach(function (s, idx) {
+      appState.slides.forEach(function (s) {
         if (!s.included) return;
         var sl = pptx.addSlide();
         sl.background = { color: colors.bg };
         sl.addShape('rect', { x:0, y:0, w:0.22, h:5.625, fill:{ color:colors.accent } });
-        if (s.kicker) sl.addText(s.kicker, { x:0.55, y:0.22, w:8.9, h:0.3, fontSize:10, bold:true, color:colors.accent });
-        sl.addText(s.title || '', { x:0.55, y:0.55, w:8.9, h:0.55, fontSize:22, bold:true, color:colors.ink });
-        if (s.subtitle) sl.addText(s.subtitle, { x:0.55, y:1.05, w:8.9, h:0.5, fontSize:13, color:colors.muted });
-        var y = s.subtitle ? 1.6 : 1.2;
+        var y = 0.5;
+        if (s.kicker) {
+          sl.addText(s.kicker, { x:0.6, y:y, w:8.8, h:0.28, fontSize:11, bold:true, color:colors.accent });
+          y += 0.34;
+        }
+        sl.addText(s.title || '', { x:0.6, y:y, w:8.8, h:0.62, fontSize:24, bold:true, color:colors.ink });
+        y += 0.68;
+        if (s.subtitle) {
+          sl.addText(s.subtitle, { x:0.6, y:y, w:8.8, h:0.46, fontSize:Math.round(14 * k), color:colors.muted });
+          y += 0.56;
+        }
+        var top = Math.max(y + 0.18, 1.95);
+        var bottom = 4.88;
         if (s.leftTitle || s.rightTitle) {
-          if (s.leftTitle) sl.addText(s.leftTitle, { x:0.55, y:y, w:4.2, h:0.4, fontSize:14, bold:true, color:colors.accent });
+          var colW = 4.25;
+          if (s.leftTitle) sl.addText(s.leftTitle, { x:0.6, y:top, w:colW, h:0.36, fontSize:Math.round(16 * k), bold:true, color:colors.accent });
           if (s.leftBullets && s.leftBullets.length)
             sl.addText(s.leftBullets.map(function (b) { return { text:b, options:{ bullet:true } }; }),
-              { x:0.55, y:y+0.45, w:4.2, h:3.4, fontSize:12, color:colors.ink });
-          if (s.rightTitle) sl.addText(s.rightTitle, { x:5.05, y:y, w:4.4, h:0.4, fontSize:14, bold:true, color:colors.accent });
+              { x:0.6, y:top + 0.42, w:colW, h:bottom - top - 0.42, fontSize:Math.round(15 * k), color:colors.ink });
+          if (s.rightTitle) sl.addText(s.rightTitle, { x:5.15, y:top, w:colW, h:0.36, fontSize:Math.round(16 * k), bold:true, color:colors.accent });
           if (s.rightBullets && s.rightBullets.length)
             sl.addText(s.rightBullets.map(function (b) { return { text:b, options:{ bullet:true } }; }),
-              { x:5.05, y:y+0.45, w:4.4, h:3.4, fontSize:12, color:colors.ink });
+              { x:5.15, y:top + 0.42, w:colW, h:bottom - top - 0.42, fontSize:Math.round(15 * k), color:colors.ink });
         } else if (s.bullets && s.bullets.length) {
           sl.addText(s.bullets.map(function (b) { return { text:b, options:{ bullet:true } }; }),
-            { x:0.55, y:y, w:5.0, h:3.6, fontSize:13, color:colors.ink });
+            { x:0.6, y:top, w:8.8, h:bottom - top, fontSize:Math.round(15 * k), color:colors.ink });
         }
         tablasDe(s).forEach(function (t) {
           if (!t.rows || !t.rows.length) return;
           sl.addTable([t.headers || []].concat(t.rows),
-            { x:(t.x != null ? t.x : 0.55), y:(t.y != null ? t.y : 1.6),
-              w:(t.w != null ? t.w : 8.9), h:(t.h != null ? t.h : 2.2),
+            { x:(t.x != null ? t.x : 0.6), y:(t.y != null ? t.y : top),
+              w:(t.w != null ? t.w : 8.8), h:(t.h != null ? t.h : 2.4),
               headerFill:colors.accent, headerColor:colors.accentInk,
-              rowFill:colors.card, rowColor:colors.ink });
+              rowFill:colors.card, rowColor:colors.ink, fontSize:Math.round(13 * k) });
         });
         (s.images || []).forEach(function (img) {
-          var h = Math.min(Number(img.h) || 2.2, 3.4);
-          var y = Math.min(Math.max(Number(img.y) || 1.35, 1.2), 5.625 - h - 0.1);
+          var h = Math.min(Number(img.h) || 2.2, 3.3);
+          var iy = Math.min(Math.max(Number(img.y) || top, 1.2), 5.625 - h - 0.35);
           sl.addImage({ data:img.pngDataUrl || img.dataUrl,
-                        x:Number(img.x) || 5.05, y:y, w:Number(img.w) || 4.4, h:h });
+                        x:(Number(img.x) || 5.05), y:iy, w:(Number(img.w) || 4.4), h:h });
         });
-        if (s.callout) sl.addShape('rect', { x:0.55, y:4.95, w:8.9, h:0.42, fill:{ color:colors.card } });
-        if (s.callout) sl.addText(s.callout, { x:0.75, y:5.0, w:8.5, h:0.32, fontSize:11, color:colors.ink });
-        sl.addText(appState.deckTitle, { x:0.55, y:5.35, w:7.0, h:0.22, fontSize:8, color:colors.muted });
+        if (s.callout) {
+          sl.addShape('rect', { x:0.6, y:4.98, w:8.8, h:0.4, fill:{ color:colors.card } });
+          sl.addText(s.callout, { x:0.78, y:5.03, w:8.45, h:0.3, fontSize:12, color:colors.ink });
+        }
+        sl.addText(appState.deckTitle, { x:0.6, y:5.4, w:7.2, h:0.2, fontSize:8, color:colors.muted });
       });
       return pptx;
     }
@@ -973,6 +1005,7 @@
       var tema = SLIDE_THEMES.find(function (t) { return t.id === appState.themeId; }) || SLIDE_THEMES[0];
       var acento = ACCENT_PALETTES.find(function (a) { return a.id === appState.accentId; }) || ACCENT_PALETTES[0];
       var accent = tema.dark ? acento.hexDark : acento.hexLight;
+      var k = Number(appState.bodyScale) || 1;
       canvas.style.background = '#' + tema.bg;
       canvas.style.color = '#' + tema.ink;
       var txt = function (campo, valor, tag, estilo) {
@@ -981,36 +1014,38 @@
           esc(valor) + '</' + tag + '>';
       };
       var lista = function (campo, items, lado) {
-        return '<ul class="canvas-text" data-campo="' + campo + '" contenteditable="true" ' +
-          'style="' + (lado ? 'width:44%;' : 'width:88%;') + 'margin:0;padding-left:20px" ' +
+        return '<ul class="canvas-text canvas-list" data-campo="' + campo + '" contenteditable="true" ' +
+          'style="width:' + (lado ? '100%' : '100%') + ';font-size:calc(clamp(14px,1.65vw,20px) * ' + k + ')" ' +
           'onblur="setCanvasText(\'' + campo + '\',this.innerText,\'' + s.id + '\')">' +
           (items || []).map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>';
       };
-      var html = '';
-      if (s.kicker) html += txt('kicker', s.kicker, 'div', 'color:#' + accent + ';font-size:11px;font-weight:800;letter-spacing:.08em');
-      html += txt('title', s.title, 'h2', 'margin:4px 0;font-size:clamp(16px,2.3vw,30px)');
-      if (s.subtitle) html += txt('subtitle', s.subtitle, 'p', 'color:' + tema.muted + ';font-size:clamp(11px,1.2vw,16px);margin:0 0 8px');
+      var html = '<div class="canvas-head">';
+      if (s.kicker) html += txt('kicker', s.kicker, 'div', 'color:#' + accent + ';font-size:calc(clamp(11px,1.1vw,14px) * ' + k + ');font-weight:800;letter-spacing:.09em;text-transform:uppercase');
+      html += txt('title', s.title, 'h2', 'margin:0;font-size:clamp(19px,2.5vw,34px);line-height:1.18');
+      if (s.subtitle) html += txt('subtitle', s.subtitle, 'p', 'margin:0;color:' + tema.muted + ';font-size:calc(clamp(13px,1.45vw,18px) * ' + k + ');line-height:1.4');
+      html += '</div>';
+      html += '<div class="canvas-body">';
       if (s.leftTitle || s.rightTitle) {
-        html += '<div style="display:flex;gap:4%">' +
-          '<div style="width:48%">' + txt('leftTitle', s.leftTitle, 'strong', 'color:#' + accent) + lista('leftBullets', s.leftBullets, true) + '</div>' +
-          '<div style="width:48%">' + txt('rightTitle', s.rightTitle, 'strong', 'color:#' + accent) + lista('rightBullets', s.rightBullets, true) + '</div></div>';
+        html += '<div class="canvas-col">' + txt('leftTitle', s.leftTitle, 'strong', 'color:#' + accent + ';font-size:calc(clamp(15px,1.7vw,21px) * ' + k + ')') + lista('leftBullets', s.leftBullets, true) + '</div>';
+        html += '<div class="canvas-col">' + txt('rightTitle', s.rightTitle, 'strong', 'color:#' + accent + ';font-size:calc(clamp(15px,1.7vw,21px) * ' + k + ')') + lista('rightBullets', s.rightBullets, true) + '</div>';
       } else if (s.bullets && s.bullets.length) {
         html += lista('bullets', s.bullets, false);
       }
+      html += '</div>';
       tablasDe(s).forEach(function (t) {
         if (!t.rows) return;
-        html += '<div class="canvas-obj" data-elem="tabla" data-id="' + t.id + '" style="left:' + ((t.x != null ? t.x : 0.55)/10*100) + '%;top:' + ((t.y != null ? t.y : 1.6)/5.625*100) + '%;width:' + ((t.w != null ? t.w : 8.9)/10*100) + '%;height:' + ((t.h != null ? t.h : 2.2)/5.625*100) + '%">' +
-          '<table style="width:100%;font-size:10px;border-collapse:collapse"><thead><tr>' +
-          (t.headers||[]).map(function (h) { return '<th style="background:#' + accent + ';color:#' + tema.bg + ';padding:3px">' + esc(h) + '</th>'; }).join('') +
+        html += '<div class="canvas-obj" data-elem="tabla" data-id="' + t.id + '" style="left:' + ((t.x != null ? t.x : 0.6)/10*100) + '%;top:' + ((t.y != null ? t.y : 2.0)/5.625*100) + '%;width:' + ((t.w != null ? t.w : 8.8)/10*100) + '%;height:' + ((t.h != null ? t.h : 2.4)/5.625*100) + '%">' +
+          '<table style="width:100%;height:100%;font-size:calc(clamp(12px,1.3vw,16px) * ' + k + ');border-collapse:collapse"><thead><tr>' +
+          (t.headers||[]).map(function (h) { return '<th style="background:#' + accent + ';color:#' + tema.bg + ';padding:6px 8px;text-align:left">' + esc(h) + '</th>'; }).join('') +
           '</tr></thead><tbody>' + t.rows.map(function (r) {
-            return '<tr>' + r.map(function (c) { return '<td style="border:1px solid ' + tema.border + ';padding:2px;color:#' + tema.ink + '">' + esc(c) + '</td>'; }).join('') + '</tr>';
+            return '<tr>' + r.map(function (c) { return '<td style="border:1px solid ' + tema.border + ';padding:5px 8px;color:#' + tema.ink + ';vertical-align:top">' + esc(c) + '</td>'; }).join('') + '</tr>';
           }).join('') + '</tbody></table>' + controlesObjeto() + '</div>';
       });
       (s.images || []).forEach(function (im) {
         html += '<div class="canvas-obj" data-elem="imagen" data-id="' + im.id + '" style="left:' + ((im.x != null ? im.x : 5.05)/10*100) + '%;top:' + ((im.y != null ? im.y : 1.35)/5.625*100) + '%;width:' + ((im.w != null ? im.w : 4.4)/10*100) + '%;height:' + ((im.h != null ? im.h : 2.2)/5.625*100) + '%">' +
           '<img src="' + esc(im.dataUrl) + '" style="width:100%;height:calc(100% - 14px);object-fit:contain" />' + controlesObjeto() + '</div>';
       });
-      if (s.callout) html += txt('callout', s.callout, 'div', 'margin-top:6px;padding:4px;background:#' + tema.card);
+      if (s.callout) html += txt('callout', s.callout, 'div', 'margin-top:auto;padding:8px 10px;background:#' + tema.card + ';font-size:calc(clamp(12px,1.3vw,16px) * ' + k + ')');
       canvas.innerHTML = html;
       enlazarCanvas(canvas);
       if (label) label.textContent = 'DIAPOSITIVA ' + String(activeIndex() + 1).padStart(2, '0') + ' DE ' +

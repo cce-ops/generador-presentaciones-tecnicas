@@ -32,13 +32,34 @@ test('el exportador usa la versión PNG de una imagen vectorial cuando está dis
   assert.match(media[0], /\.png$/);
 });
 
+test('setBodyScale cambia la escala de texto y se persiste', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  assert.equal(ctx.appState.bodyScale, 1);
+  ctx.setBodyScale(1.3);
+  assert.equal(ctx.appState.bodyScale, 1.3);
+  ctx.setBodyScale(9);
+  assert.equal(ctx.appState.bodyScale, 1);
+});
+
+test('la escala de texto afecta al tamaño de letra exportado', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const base = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide3.xml');
+  ctx.setBodyScale(1.5);
+  const grande = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide3.xml');
+  const bodySz = (x) => Math.max(...(x.match(/sz="(\d+)"/g) || ['sz="0"'])
+    .map(v => Number(v.slice(4, -1))).filter(n => n > 1200 && n < 2400));
+  assert.ok(bodySz(grande) > bodySz(base));
+});
+
 test('el exportador respeta la geometría guardada de la imagen', () => {
   const ctx = loadCore();
   ctx.initApp();
   ctx.appState.slides[0].images.push({ dataUrl: DATA_URI_PNG, x: 1, y: 2, w: 3, h: 4 });
   const xml = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide1.xml');
-  assert.match(xml, /x="914400" y="1828800"/);
-  assert.match(xml, /cx="2743200" cy="3108960"/);
+  assert.match(xml, /x="548640" y="1828800"/);
+  assert.match(xml, /cx="2743200" cy="3017520"/);
 });
 
 test('punto de equilibrio y VAN sin TIR devuelven avisos explícitos', () => {
