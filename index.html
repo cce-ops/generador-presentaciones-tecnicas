@@ -560,6 +560,13 @@
       });
     }
 
+    function geometryOf(tipo, id) {
+      var s = appState.slides.find(function (v) { return v.id === appState.activeSlideId; });
+      if (!s) return null;
+      if (tipo === 'tabla') return tablasDe(s).find(function (t) { return t.id === id; }) || null;
+      return (s.images || []).find(function (i) { return i.id === id; }) || null;
+    }
+
     function tablasDe(s) {
       return (s.tables && s.tables.length) ? s.tables : (s.table ? [s.table] : []);
     }
@@ -884,7 +891,8 @@
         tablasDe(s).forEach(function (t) {
           if (!t.rows || !t.rows.length) return;
           sl.addTable([t.headers || []].concat(t.rows),
-            { x:t.x || 0.55, y:t.y || 1.6, w:t.w || 8.9, h:t.h || 2.2,
+            { x:(t.x != null ? t.x : 0.55), y:(t.y != null ? t.y : 1.6),
+              w:(t.w != null ? t.w : 8.9), h:(t.h != null ? t.h : 2.2),
               headerFill:colors.accent, headerColor:colors.accentInk,
               rowFill:colors.card, rowColor:colors.ink });
         });
@@ -991,7 +999,7 @@
       }
       tablasDe(s).forEach(function (t) {
         if (!t.rows) return;
-        html += '<div class="canvas-obj" data-elem="tabla" data-id="' + t.id + '" style="left:' + ((t.x||0.55)/10*100) + '%;top:' + ((t.y||1.6)/5.625*100) + '%;width:' + ((t.w||8.9)/10*100) + '%;height:' + ((t.h||2.2)/5.625*100) + '%">' +
+        html += '<div class="canvas-obj" data-elem="tabla" data-id="' + t.id + '" style="left:' + ((t.x != null ? t.x : 0.55)/10*100) + '%;top:' + ((t.y != null ? t.y : 1.6)/5.625*100) + '%;width:' + ((t.w != null ? t.w : 8.9)/10*100) + '%;height:' + ((t.h != null ? t.h : 2.2)/5.625*100) + '%">' +
           '<table style="width:100%;font-size:10px;border-collapse:collapse"><thead><tr>' +
           (t.headers||[]).map(function (h) { return '<th style="background:#' + accent + ';color:#' + tema.bg + ';padding:3px">' + esc(h) + '</th>'; }).join('') +
           '</tr></thead><tbody>' + t.rows.map(function (r) {
@@ -999,7 +1007,7 @@
           }).join('') + '</tbody></table>' + controlesObjeto() + '</div>';
       });
       (s.images || []).forEach(function (im) {
-        html += '<div class="canvas-obj" data-elem="imagen" data-id="' + im.id + '" style="left:' + ((im.x||5.05)/10*100) + '%;top:' + ((im.y||1.35)/5.625*100) + '%;width:' + ((im.w||4.4)/10*100) + '%;height:' + ((im.h||2.2)/5.625*100) + '%">' +
+        html += '<div class="canvas-obj" data-elem="imagen" data-id="' + im.id + '" style="left:' + ((im.x != null ? im.x : 5.05)/10*100) + '%;top:' + ((im.y != null ? im.y : 1.35)/5.625*100) + '%;width:' + ((im.w != null ? im.w : 4.4)/10*100) + '%;height:' + ((im.h != null ? im.h : 2.2)/5.625*100) + '%">' +
           '<img src="' + esc(im.dataUrl) + '" style="width:100%;height:calc(100% - 14px);object-fit:contain" />' + controlesObjeto() + '</div>';
       });
       if (s.callout) html += txt('callout', s.callout, 'div', 'margin-top:6px;padding:4px;background:#' + tema.card);
@@ -1028,10 +1036,9 @@
           if (e.target.hasAttribute('data-resize') || e.target.hasAttribute('data-del')) return;
           e.preventDefault();
           var startX = e.clientX, startY = e.clientY;
-          var x0 = parseFloat(obj.style.left) / 10, y0 = parseFloat(obj.style.top) / 5.625;
+          var g = geometryOf(obj.dataset.elem, obj.dataset.id) || { x:0, y:0, w:1, h:1 };
+          var x0 = g.x, y0 = g.y, w0 = g.w, h0 = g.h;
           var resize = false;
-          var w0 = parseFloat(obj.style.width) / 10, h0 = parseFloat(obj.style.height) / 5.625;
-          if (e.target.hasAttribute('data-resize')) resize = true;
           function mover(ev) {
             var dx = (ev.clientX - startX) / canvas.clientWidth * 10;
             var dy = (ev.clientY - startY) / canvas.clientHeight * 5.625;
@@ -1052,7 +1059,8 @@
           e.stopPropagation();
           var obj = h.closest('.canvas-obj');
           var startX = e.clientX, startY = e.clientY;
-          var w0 = parseFloat(obj.style.width) / 10, h0 = parseFloat(obj.style.height) / 5.625;
+          var g = geometryOf(obj.dataset.elem, obj.dataset.id) || { x:0, y:0, w:1, h:1 };
+          var w0 = g.w, h0 = g.h;
           function mover(ev) {
             redimensionarElemento(obj.dataset.elem, obj.dataset.id,
               w0 + (ev.clientX - startX) / canvas.clientWidth * 10,

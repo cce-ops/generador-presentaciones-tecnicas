@@ -66,6 +66,29 @@ test('setCanvasText escribe el campo editado en el lienzo', () => {
   assert.equal(s.leftTitle, 'Modelo lineal');
 });
 
+test('geometryOf devuelve el objeto y refleja los cambios de posición', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const t = ctx.anadirTabla();
+  const g = ctx.geometryOf('tabla', t.id);
+  assert.equal(g.id, t.id);
+  ctx.moverElemento('tabla', t.id, 0, 0);
+  const g2 = ctx.geometryOf('tabla', t.id);
+  assert.equal(g2.x, 0);
+  assert.equal(g2.y, 0);
+});
+
+test('una tabla en la coordenada 0 se exporta en 0 y no en el valor por defecto', () => {
+  const ctx = loadCore();
+  ctx.initApp();
+  const t = ctx.anadirTabla();
+  ctx.moverElemento('tabla', t.id, 0, 0);
+  ctx.redimensionarElemento('tabla', t.id, 0.8, 0.4);
+  const xml = zipEntryText(ctx.exportPptx(), 'ppt/slides/slide1.xml');
+  assert.match(xml, /x="0" y="0"/);
+  assert.match(xml, /cx="731520" cy="365760"/);
+});
+
 test('el exportador incluye los contenidos de la plantilla por defecto', () => {
   const ctx = loadCore();
   ctx.initApp();
